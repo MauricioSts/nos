@@ -24,7 +24,7 @@ npm run preview
 ## Deploy na Vercel
 
 1. Importe o repositório na Vercel com **Root Directory = `web`** (framework: Vite).
-2. Variável de ambiente: `VITE_API_URL=https://memories-api.mauriciosts.com`.
+2. Variável de ambiente: `VITE_API_URL=https://memoriesapi.mauriciosts.com`.
 3. Domínio: `memories.mauriciosts.com` (o DNS de `mauriciosts.com` já está na Vercel).
 4. `vercel.json` já faz o rewrite de tudo para `/index.html`.
 

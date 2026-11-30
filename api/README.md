@@ -101,7 +101,7 @@ NODE_ENV=production
 DATABASE_URL=postgres://memories:TROQUE_ESTA_SENHA@localhost:5432/memories
 PORT=3333
 HOST=127.0.0.1
-PUBLIC_URL=https://memories-api.mauriciosts.com
+PUBLIC_URL=https://memoriesapi.mauriciosts.com
 CORS_ORIGINS=https://memories.mauriciosts.com,http://localhost:5173
 COOKIE_DOMAIN=.mauriciosts.com
 MEDIA_DIR=/var/lib/memories/media
@@ -157,7 +157,7 @@ Libere as portas 80 e 443 na Security List/NSG da OCI (e no `iptables`/`ufw` da 
 já estão abertas por causa do `api.mauriciosts.com`. Depois que o DNS propagar, o Caddy emite o certificado sozinho:
 
 ```bash
-curl -s https://memories-api.mauriciosts.com/health   # {"ok":true}
+curl -s https://memoriesapi.mauriciosts.com/health   # {"ok":true}
 ```
 
 ### 8. Backup diário (03:30, guarda 14 dias)
@@ -186,7 +186,7 @@ Use um "cookie jar" para guardar a sessão (`-c` grava, `-b` envia). Troque `API
 `http://localhost:3333` em dev.
 
 ```bash
-API=https://memories-api.mauriciosts.com
+API=https://memoriesapi.mauriciosts.com
 J=/tmp/memories-cookies.txt
 
 # GET /health
