@@ -12,6 +12,7 @@ import type { Couple } from '../api/types';
 import { todayIso } from '../data';
 import { useCopy } from '../ui';
 import { toast } from '../toast';
+import { GoogleButton } from './GoogleButton';
 
 /* fundo Grainient do card de Retrospectiva em tela cheia + "Nós" em Instrument Serif 72px */
 function AuthFrame({ children, title = 'Nós', sub }: { children: ReactNode; title?: string; sub?: string }) {
@@ -82,6 +83,7 @@ export function Login() {
           <Link className="link" to="/criar-conta">Ainda não tem conta? <b>Criar conta</b></Link>
         </div>
       </form>
+      <GoogleButton />
     </AuthFrame>
   );
 }
@@ -125,6 +127,7 @@ export function Register() {
           <Link className="link" to="/entrar">Já tem conta? <b>Entrar</b></Link>
         </div>
       </form>
+      <GoogleButton text="signup_with" />
     </AuthFrame>
   );
 }

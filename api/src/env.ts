@@ -17,6 +17,8 @@ const EnvSchema = z.object({
         .filter(Boolean),
     ),
   COOKIE_DOMAIN: z.string().optional(),
+  /** Client ID OAuth (Web) do Google. Sem ele, POST /auth/google responde 404. */
+  GOOGLE_CLIENT_ID: z.string().trim().optional().transform((s) => s || undefined),
   MEDIA_DIR: z.string().min(1).default('/var/lib/nos/media'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });

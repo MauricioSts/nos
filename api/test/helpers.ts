@@ -15,10 +15,13 @@ import * as schema from '../src/db/schema.js';
 export const PUBLIC_URL = 'http://api.test';
 export const FRONT_ORIGIN = 'http://localhost:5173';
 
-/** Mesma migration da produção; o pgcrypto é dispensável (gen_random_uuid é nativo no PG ≥ 13). */
+/** Mesmas migrations da produção, na ordem do journal; o pgcrypto é dispensável (gen_random_uuid é nativo no PG ≥ 13). */
 function migrationSql(): string {
-  const file = fileURLToPath(new URL('../drizzle/0000_init.sql', import.meta.url));
-  return readFileSync(file, 'utf8')
+  const dir = fileURLToPath(new URL('../drizzle/', import.meta.url));
+  const journal = JSON.parse(readFileSync(`${dir}meta/_journal.json`, 'utf8')) as { entries: { tag: string }[] };
+  return journal.entries
+    .map((e) => readFileSync(`${dir}${e.tag}.sql`, 'utf8'))
+    .join('\n--> statement-breakpoint\n')
     .split('--> statement-breakpoint')
     .filter((stmt) => !/create extension if not exists pgcrypto/i.test(stmt))
     .join('\n');

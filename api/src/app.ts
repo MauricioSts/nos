@@ -4,6 +4,7 @@ import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import type { GoogleVerifier } from './auth/google.js';
 import { resolveSession, setSessionCookie, SESSION_COOKIE, type AuthContext, type CookieConfig } from './auth/session.js';
 import type { AppContext, RateLimits } from './context.js';
 import type { Db } from './db/index.js';
@@ -32,6 +33,8 @@ export interface BuildAppOptions {
   trustProxy?: boolean;
   rateLimits?: Partial<RateLimits>;
   bus?: EventBus;
+  /** verificador do ID token do Google (login com Google); omitido = desligado */
+  googleVerifier?: GoogleVerifier | null;
 }
 
 const DEFAULT_LIMITS: RateLimits = { auth: 10, upload: 30, global: 300 };
@@ -51,6 +54,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     cookie: opts.cookie,
     bus: opts.bus ?? new EventBus(),
     limits: { ...DEFAULT_LIMITS, ...opts.rateLimits },
+    google: opts.googleVerifier ?? null,
   };
 
   app.decorateRequest('auth', null);

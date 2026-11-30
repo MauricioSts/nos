@@ -377,3 +377,9 @@ img { display: block; }
 /* ajustes: linha de convite e sair */
 .set-row .val { color: var(--label2); font-size: 17px; }
 .set-row .code { font-family: var(--serif); font-size: 22px; letter-spacing: 0.18em; color: var(--label); }
+
+/* login com Google */
+.google-auth { margin-top: 22px; display: flex; flex-direction: column; align-items: stretch; }
+.google-auth .or { display: flex; align-items: center; gap: 12px; color: rgba(255, 255, 255, 0.7); font-size: 14px; margin-bottom: 14px; }
+.google-auth .or::before, .google-auth .or::after { content: ''; flex: 1; height: 1px; background: rgba(255, 255, 255, 0.3); }
+.google-auth .google-btn { display: flex; justify-content: center; min-height: 44px; }

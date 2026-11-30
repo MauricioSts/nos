@@ -30,7 +30,10 @@ export const users = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     email: citext('email').notNull().unique(),
     name: text('name').notNull(),
-    passwordHash: text('password_hash').notNull(),
+    /** null = conta criada só com o Google (sem senha) */
+    passwordHash: text('password_hash'),
+    /** `sub` do ID token do Google (id estável da conta Google) */
+    googleSub: text('google_sub').unique(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   () => [check('users_name_length', sql`char_length("name") between 1 and 40`)],

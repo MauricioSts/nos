@@ -82,6 +82,17 @@ export function useLogin() {
   });
 }
 
+export function useGoogleLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (credential: string) => api<Me>('/auth/google', { method: 'POST', body: { credential } }),
+    onSuccess: me => {
+      qc.clear();
+      qc.setQueryData(qk.me, me);
+    }
+  });
+}
+
 export function useRegister() {
   const qc = useQueryClient();
   return useMutation({
