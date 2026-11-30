@@ -1,6 +1,8 @@
 import type { ApiErrorBody } from './types';
 
-export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:3333').replace(/\/+$/, '');
+export const API_URL = (
+  import.meta.env.VITE_API_URL || (import.meta.env.PROD ? 'https://memoriesapi.mauriciosts.com' : 'http://localhost:3333')
+).replace(/\/+$/, '');
 
 export class ApiError extends Error {
   status: number;
