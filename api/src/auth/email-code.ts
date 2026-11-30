@@ -3,6 +3,7 @@ import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { emailCodes } from '../db/schema.js';
+import { AppError } from '../errors.js';
 import { verificationEmail, type Mailer } from '../mail.js';
 
 export const CODE_TTL_MS = 15 * 60 * 1000;
@@ -36,7 +37,14 @@ export async function sendVerificationCode(
     .insert(emailCodes)
     .values({ userId: user.id, ...values })
     .onConflictDoUpdate({ target: emailCodes.userId, set: values });
-  await mailer.send(verificationEmail(user.email, user.name, code));
+  try {
+    await mailer.send(verificationEmail(user.email, user.name, code));
+  } catch (err) {
+    // Sem o e-mail o código não serve: apaga pra pessoa poder tentar de novo na hora.
+    await db.delete(emailCodes).where(eq(emailCodes.userId, user.id));
+    console.error('falha ao mandar código de confirmação', { to: user.email, err: (err as Error)?.message });
+    throw new AppError(502, 'INTERNAL', 'Não deu pra mandar o e-mail agora. Tente de novo em instantes.');
+  }
   return true;
 }
 

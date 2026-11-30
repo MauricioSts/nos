@@ -88,6 +88,21 @@ describe('auth', () => {
     expect(t.mail.sent.length).toBe(count);
   });
 
+  it('falha no envio do e-mail → 502 e dá pra tentar de novo na hora', async () => {
+    const failing = await createTestApp({ mailer: { send: async () => { throw new Error('smtp fora'); } } });
+    try {
+      const email = uniqueEmail('Smtp');
+      const payload = { name: 'S', email, password: 'senha-segura' };
+      const first = await failing.app.inject({ method: 'POST', url: '/auth/register', payload });
+      expect(first.statusCode).toBe(502);
+      expect(first.json().error.message).toMatch(/Não deu pra mandar o e-mail/);
+      const rows = await failing.db.select().from(emailCodes);
+      expect(rows).toHaveLength(0);
+    } finally {
+      await failing.close();
+    }
+  });
+
   it('código expirado → 422 pedindo outro', async () => {
     const email = uniqueEmail('Exp');
     await t.app.inject({ method: 'POST', url: '/auth/register', payload: { name: 'E', email, password: 'senha-segura' } });
