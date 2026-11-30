@@ -1,0 +1,31 @@
+[Unit]
+Description=Nós API (Fastify)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nos
+Group=nos
+WorkingDirectory=/opt/nos/api
+EnvironmentFile=/opt/nos/api/.env
+ExecStart=/usr/bin/node /opt/nos/api/dist/server.js
+Restart=always
+RestartSec=3
+# Arquivos criados pelo serviço: 750 nos diretórios, 640 nos arquivos
+UMask=0027
+
+# Endurecimento
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/nos/media
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,145 @@
+import cookie from '@fastify/cookie';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import multipart from '@fastify/multipart';
+import rateLimit from '@fastify/rate-limit';
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import { resolveSession, setSessionCookie, SESSION_COOKIE, type AuthContext, type CookieConfig } from './auth/session.js';
+import type { AppContext, RateLimits } from './context.js';
+import type { Db } from './db/index.js';
+import { errorBody, rateLimited, toErrorResponse, validation } from './errors.js';
+import { MAX_FILE_BYTES } from './media/pipeline.js';
+import { EventBus } from './realtime/bus.js';
+import { authRoutes } from './routes/auth.js';
+import { coupleRoutes } from './routes/couple.js';
+import { eventRoutes } from './routes/events.js';
+import { mediaRoutes } from './routes/media.js';
+import { memoryRoutes } from './routes/memories.js';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    auth: AuthContext | null;
+  }
+}
+
+export interface BuildAppOptions {
+  db: Db;
+  mediaDir: string;
+  publicUrl: string;
+  corsOrigins: string[];
+  cookie: CookieConfig;
+  logger?: FastifyServerOptions['logger'];
+  trustProxy?: boolean;
+  rateLimits?: Partial<RateLimits>;
+  bus?: EventBus;
+}
+
+const DEFAULT_LIMITS: RateLimits = { auth: 10, upload: 30, global: 300 };
+
+export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: opts.logger ?? false,
+    trustProxy: opts.trustProxy ?? false,
+    bodyLimit: 1024 * 1024,
+  });
+
+  const ctx: AppContext = {
+    db: opts.db,
+    mediaDir: opts.mediaDir,
+    publicUrl: opts.publicUrl.replace(/\/+$/, ''),
+    corsOrigins: opts.corsOrigins,
+    cookie: opts.cookie,
+    bus: opts.bus ?? new EventBus(),
+    limits: { ...DEFAULT_LIMITS, ...opts.rateLimits },
+  };
+
+  app.decorateRequest('auth', null);
+
+  // JSON: aceita corpo vazio (ex.: DELETE com content-type json) e devolve 422 em JSON inválido.
+  // (JSON.parse não altera protótipos; os corpos ainda passam pelo zod, que só copia campos conhecidos.)
+  app.removeContentTypeParser('application/json');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (_request, body, done) => {
+    const text = String(body);
+    if (text.trim() === '') {
+      done(null, undefined);
+      return;
+    }
+    try {
+      done(null, JSON.parse(text) as unknown);
+    } catch {
+      done(validation('JSON inválido no corpo da requisição.'), undefined);
+    }
+  });
+
+  app.setErrorHandler((error, request, reply) => {
+    const { status, body, internal } = toErrorResponse(error);
+    if (internal) request.log.error({ err: error }, 'erro interno');
+    else request.log.info({ code: body.error.code, status }, 'erro de requisição');
+    void reply.status(status).send(body);
+  });
+
+  app.setNotFoundHandler((request, reply) => {
+    void reply.status(404).send(errorBody('NOT_FOUND', 'Rota não encontrada.'));
+  });
+
+  await app.register(helmet, {
+    // As fotos são carregadas pelo front em outro subdomínio do mesmo site (inclusive em WebGL).
+    crossOriginResourcePolicy: { policy: 'same-site' },
+    contentSecurityPolicy: false,
+  });
+
+  await app.register(cors, {
+    origin: opts.corsOrigins,
+    credentials: true,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    maxAge: 600,
+  });
+
+  await app.register(cookie);
+
+  // Resolve a sessão (se houver cookie) antes do rate limit, para limitar por usuário.
+  app.addHook('onRequest', async (request, reply) => {
+    request.auth = null;
+    const token = request.cookies[SESSION_COOKIE];
+    if (!token) return;
+    const result = await resolveSession(ctx.db, token);
+    if (!result) return;
+    request.auth = result.auth;
+    if (result.renewed) setSessionCookie(reply, ctx.cookie, token);
+  });
+
+  await app.register(rateLimit, {
+    global: true,
+    max: ctx.limits.global,
+    timeWindow: '1 minute',
+    keyGenerator: (request) => (request.auth ? `u:${request.auth.user.id}` : `ip:${request.ip}`),
+    // Mídia fica fora do limite geral: uma retrospectiva carrega centenas de miniaturas (e elas têm cache imutável).
+    allowList: (request) => request.routeOptions.url === '/media/:photoId/:variant',
+    errorResponseBuilder: () => rateLimited(),
+  });
+
+  await app.register(multipart, {
+    limits: {
+      fileSize: MAX_FILE_BYTES,
+      files: 30,
+      fields: 30,
+      fieldSize: 64 * 1024,
+      parts: 80,
+    },
+  });
+
+  // Encerra conexões SSE para o close() não ficar esperando.
+  app.addHook('preClose', async () => {
+    ctx.bus.closeAll();
+  });
+
+  app.get('/health', async () => ({ ok: true }));
+
+  await app.register(authRoutes, { ctx });
+  await app.register(coupleRoutes, { ctx });
+  await app.register(memoryRoutes, { ctx });
+  await app.register(mediaRoutes, { ctx });
+  await app.register(eventRoutes, { ctx });
+
+  return app;
+}

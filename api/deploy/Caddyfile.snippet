@@ -1,0 +1,10 @@
+# Acrescente este bloco ao /etc/caddy/Caddyfile (NÃO altere o bloco existente de api.mauriciosts.com).
+nos-api.mauriciosts.com {
+	request_body {
+		max_size 160MB
+	}
+	reverse_proxy localhost:3333 {
+		# SSE: repassa cada evento na hora, sem buffer
+		flush_interval -1
+	}
+}
