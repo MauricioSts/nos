@@ -1,4 +1,4 @@
-# Nós — frontend (React na Vercel)
+# Memories — frontend (React na Vercel)
 
 Vite + React 19 + TypeScript, TanStack Query v5, react-router v7, vite-plugin-pwa.
 O visual vem 1:1 do protótipo (`../prototipo/`, abra `referencia.html` em 390×844 pra comparar).
@@ -12,7 +12,7 @@ npm run dev                 # http://localhost:5173
 ```
 
 A API precisa estar rodando em `http://localhost:3333` (ver `../api`). Em dev o cookie
-`nos_session` vai sem `Domain`/`Secure`, e `localhost:5173` ↔ `localhost:3333` contam como o mesmo site.
+`memories_session` vai sem `Domain`/`Secure`, e `localhost:5173` ↔ `localhost:3333` contam como o mesmo site.
 
 ## Build
 
@@ -24,8 +24,8 @@ npm run preview
 ## Deploy na Vercel
 
 1. Importe o repositório na Vercel com **Root Directory = `web`** (framework: Vite).
-2. Variável de ambiente: `VITE_API_URL=https://nos-api.mauriciosts.com`.
-3. Domínio: `nos.mauriciosts.com` (o DNS de `mauriciosts.com` já está na Vercel).
+2. Variável de ambiente: `VITE_API_URL=https://memories-api.mauriciosts.com`.
+3. Domínio: `memories.mauriciosts.com` (o DNS de `mauriciosts.com` já está na Vercel).
 4. `vercel.json` já faz o rewrite de tudo para `/index.html`.
 
 ## Estrutura

@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 export type ErrorCode =
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
+  | 'EMAIL_NOT_VERIFIED'
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'PAYLOAD_TOO_LARGE'

@@ -14,7 +14,7 @@ const { db, pool } = createPgDb(env.DATABASE_URL);
 
 try {
   const created = await seedDatabase(db, env.MEDIA_DIR, password);
-  console.log(created ? `Seed ok. Logins: mau@nos.local e amor@nos.local (senha: ${password}).` : 'Seed já aplicado (mau@nos.local existe). Nada a fazer.');
+  console.log(created ? `Seed ok. Logins: mau@memories.local e amor@memories.local (senha: ${password}).` : 'Seed já aplicado (mau@memories.local existe). Nada a fazer.');
 } catch (err) {
   console.error('Falha no seed:', err);
   process.exitCode = 1;

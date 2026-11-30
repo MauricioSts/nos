@@ -1,6 +1,6 @@
-# Nós — API
+# Memories — API
 
-API do app **Nós** (memórias do casal). Fastify 5 + TypeScript (ESM) + Drizzle/PostgreSQL + sharp.
+API do app **Memories** (memórias do casal). Fastify 5 + TypeScript (ESM) + Drizzle/PostgreSQL + sharp.
 O contrato completo (rotas, tipos, erros, eventos SSE) está em `PROMPT-BACKEND.md`, seção "Contrato da API".
 
 ```
@@ -12,7 +12,7 @@ src/
   validation.ts        # schemas zod com mensagens em português
   serializers.ts       # linha do banco → tipos do contrato
   context.ts
-  auth/session.ts      # sessão por cookie nos_session (sha256 do token no banco, renovação)
+  auth/session.ts      # sessão por cookie memories_session (sha256 do token no banco, renovação)
   auth/password.ts     # argon2id
   db/schema.ts db/index.ts db/migrate.ts db/seed.ts
   routes/auth.ts couple.ts memories.ts media.ts events.ts
@@ -22,7 +22,7 @@ src/
   realtime/bus.ts      # pub/sub em memória por casal (SSE)
 drizzle/               # migrations versionadas (0000_init.sql + meta/)
 test/                  # vitest + fastify.inject, com PGlite (não precisa de Postgres)
-deploy/                # nos-api.service (systemd) e Caddyfile.snippet
+deploy/                # memories-api.service (systemd) e Caddyfile.snippet
 scripts/backup.sh      # pg_dump + tar das fotos, 14 dias
 seed-photos/           # fotos de exemplo usadas pelo `npm run seed`
 ```
@@ -33,7 +33,7 @@ seed-photos/           # fotos de exemplo usadas pelo `npm run seed`
 cp .env.example .env          # ajuste DATABASE_URL e MEDIA_DIR=./media
 npm install
 npm run db:migrate
-npm run seed                  # opcional: mau@nos.local / amor@nos.local, senha "senha1234"
+npm run seed                  # opcional: mau@memories.local / amor@memories.local, senha "senha1234"
 npm run dev                   # http://localhost:3333
 npm test                      # roda sem Postgres (PGlite em memória)
 ```
@@ -57,67 +57,67 @@ sudo apt install -y postgresql-16 postgresql-contrib-16   # ou: sudo apt install
 
 (No Ubuntu 24.04 o pacote padrão já é o 16. No 22.04 use o repositório oficial do PostgreSQL — https://www.postgresql.org/download/linux/ubuntu/ — ou o 14 do próprio Ubuntu, que também funciona.)
 
-Banco e usuário só para o Nós (troque a senha):
+Banco e usuário só para o Memories (troque a senha):
 
 ```bash
 sudo -u postgres psql <<'SQL'
-CREATE ROLE nos LOGIN PASSWORD 'TROQUE_ESTA_SENHA';
-CREATE DATABASE nos OWNER nos;
+CREATE ROLE memories LOGIN PASSWORD 'TROQUE_ESTA_SENHA';
+CREATE DATABASE memories OWNER memories;
 SQL
 ```
 
-O usuário `nos` é dono do banco, então a migration consegue rodar `create extension citext/pgcrypto`
+O usuário `memories` é dono do banco, então a migration consegue rodar `create extension citext/pgcrypto`
 (são extensões "trusted" no PG ≥ 13). Se der erro de permissão, crie-as uma vez como superusuário:
 
 ```bash
-sudo -u postgres psql -d nos -c 'create extension if not exists citext; create extension if not exists pgcrypto;'
+sudo -u postgres psql -d memories -c 'create extension if not exists citext; create extension if not exists pgcrypto;'
 ```
 
 ### 2. Usuário do serviço, diretórios e código
 
 ```bash
-sudo useradd --system --home /opt/nos --shell /usr/sbin/nologin nos
-sudo mkdir -p /opt/nos /var/lib/nos/media /var/backups/nos
-sudo chown -R nos:nos /opt/nos /var/lib/nos
-sudo chmod 750 /var/lib/nos /var/lib/nos/media
+sudo useradd --system --home /opt/memories --shell /usr/sbin/nologin memories
+sudo mkdir -p /opt/memories /var/lib/memories/media /var/backups/memories
+sudo chown -R memories:memories /opt/memories /var/lib/memories
+sudo chmod 750 /var/lib/memories /var/lib/memories/media
 
 # clone do monorepo (ajuste a URL)
-sudo -u nos git clone <URL-DO-REPO> /opt/nos/repo
-sudo ln -s /opt/nos/repo/api /opt/nos/api     # o serviço usa /opt/nos/api
+sudo -u memories git clone <URL-DO-REPO> /opt/memories/repo
+sudo ln -s /opt/memories/repo/api /opt/memories/api     # o serviço usa /opt/memories/api
 ```
 
 ### 3. Configuração
 
 ```bash
-sudo -u nos cp /opt/nos/api/.env.example /opt/nos/api/.env
-sudo -u nos nano /opt/nos/api/.env
-sudo chmod 600 /opt/nos/api/.env
+sudo -u memories cp /opt/memories/api/.env.example /opt/memories/api/.env
+sudo -u memories nano /opt/memories/api/.env
+sudo chmod 600 /opt/memories/api/.env
 ```
 
 Valores de produção:
 
 ```
 NODE_ENV=production
-DATABASE_URL=postgres://nos:TROQUE_ESTA_SENHA@localhost:5432/nos
+DATABASE_URL=postgres://memories:TROQUE_ESTA_SENHA@localhost:5432/memories
 PORT=3333
 HOST=127.0.0.1
-PUBLIC_URL=https://nos-api.mauriciosts.com
-CORS_ORIGINS=https://nos.mauriciosts.com,http://localhost:5173
+PUBLIC_URL=https://memories-api.mauriciosts.com
+CORS_ORIGINS=https://memories.mauriciosts.com,http://localhost:5173
 COOKIE_DOMAIN=.mauriciosts.com
-MEDIA_DIR=/var/lib/nos/media
+MEDIA_DIR=/var/lib/memories/media
 LOG_LEVEL=info
 ```
 
 ### 4. Dependências, build e migrations
 
 ```bash
-cd /opt/nos/api
-sudo -u nos npm install        # 1ª vez (gera o package-lock.json; faça commit dele). Depois: npm ci
-sudo -u nos node -e "require('sharp'); console.log('sharp ok', process.arch)"   # confere o binário ARM64
-sudo -u nos node -e "require('argon2'); console.log('argon2 ok')"
-sudo -u nos npm test           # opcional, roda sem Postgres
-sudo -u nos npm run build
-sudo -u nos npm run db:migrate
+cd /opt/memories/api
+sudo -u memories npm install        # 1ª vez (gera o package-lock.json; faça commit dele). Depois: npm ci
+sudo -u memories node -e "require('sharp'); console.log('sharp ok', process.arch)"   # confere o binário ARM64
+sudo -u memories node -e "require('argon2'); console.log('argon2 ok')"
+sudo -u memories npm test           # opcional, roda sem Postgres
+sudo -u memories npm run build
+sudo -u memories npm run db:migrate
 ```
 
 > `npm ci`/`npm install` instala as devDependencies (TypeScript, tsx, drizzle-kit), necessárias para o build
@@ -126,11 +126,11 @@ sudo -u nos npm run db:migrate
 ### 5. systemd
 
 ```bash
-sudo cp /opt/nos/api/deploy/nos-api.service /etc/systemd/system/nos-api.service
+sudo cp /opt/memories/api/deploy/memories-api.service /etc/systemd/system/memories-api.service
 sudo systemctl daemon-reload
-sudo systemctl enable --now nos-api
-sudo systemctl status nos-api
-journalctl -u nos-api -f        # logs (pino, JSON)
+sudo systemctl enable --now memories-api
+sudo systemctl status memories-api
+journalctl -u memories-api -f        # logs (pino, JSON)
 curl -s http://127.0.0.1:3333/health
 ```
 
@@ -151,33 +151,33 @@ No painel da **Vercel** → Domains → `mauriciosts.com` → DNS Records, crie:
 
 | Tipo | Nome      | Valor                    |
 |------|-----------|--------------------------|
-| A    | `nos-api` | IP público da VM da OCI  |
+| A    | `memories-api` | IP público da VM da OCI  |
 
 Libere as portas 80 e 443 na Security List/NSG da OCI (e no `iptables`/`ufw` da VM, se houver) — provavelmente
 já estão abertas por causa do `api.mauriciosts.com`. Depois que o DNS propagar, o Caddy emite o certificado sozinho:
 
 ```bash
-curl -s https://nos-api.mauriciosts.com/health   # {"ok":true}
+curl -s https://memories-api.mauriciosts.com/health   # {"ok":true}
 ```
 
 ### 8. Backup diário (03:30, guarda 14 dias)
 
 ```bash
-sudo chmod +x /opt/nos/api/scripts/backup.sh
+sudo chmod +x /opt/memories/api/scripts/backup.sh
 sudo crontab -e
 # adicione:
-30 3 * * * /opt/nos/api/scripts/backup.sh >> /var/log/nos-backup.log 2>&1
+30 3 * * * /opt/memories/api/scripts/backup.sh >> /var/log/memories-backup.log 2>&1
 ```
 
-Restaurar: `sudo -u postgres pg_restore -d nos --clean /var/backups/nos/nos-db-AAAA-MM-DD_HHMM.dump`
-e `sudo tar -xzf /var/backups/nos/nos-media-....tar.gz -C /var/lib/nos`.
+Restaurar: `sudo -u postgres pg_restore -d memories --clean /var/backups/memories/memories-db-AAAA-MM-DD_HHMM.dump`
+e `sudo tar -xzf /var/backups/memories/memories-media-....tar.gz -C /var/lib/memories`.
 
 ### Atualizações
 
 ```bash
-cd /opt/nos/repo && sudo -u nos git pull
-cd /opt/nos/api && sudo -u nos npm ci && sudo -u nos npm run build && sudo -u nos npm run db:migrate
-sudo systemctl restart nos-api
+cd /opt/memories/repo && sudo -u memories git pull
+cd /opt/memories/api && sudo -u memories npm ci && sudo -u memories npm run build && sudo -u memories npm run db:migrate
+sudo systemctl restart memories-api
 ```
 
 ## Exemplos com curl
@@ -186,17 +186,24 @@ Use um "cookie jar" para guardar a sessão (`-c` grava, `-b` envia). Troque `API
 `http://localhost:3333` em dev.
 
 ```bash
-API=https://nos-api.mauriciosts.com
-J=/tmp/nos-cookies.txt
+API=https://memories-api.mauriciosts.com
+J=/tmp/memories-cookies.txt
 
 # GET /health
 curl -s $API/health
 
-# POST /auth/register  → 201 Me + cookie
-curl -s -c $J -X POST $API/auth/register -H 'content-type: application/json' \
+# POST /auth/register  → 202 { pending, email } (sem sessão; manda código de 6 dígitos por e-mail)
+curl -s -X POST $API/auth/register -H 'content-type: application/json' \
   -d '{"name":"Mau","email":"mau@exemplo.com","password":"uma-senha-boa"}'
 
-# POST /auth/login  → 200 Me + cookie
+# POST /auth/verify  → 200 Me + cookie (422 com fields.code se errado/expirado; 5 tentativas por código)
+curl -s -c $J -X POST $API/auth/verify -H 'content-type: application/json' \
+  -d '{"email":"mau@exemplo.com","code":"123456"}'
+
+# POST /auth/resend  → 204 sempre (manda outro código no máximo 1x por minuto)
+curl -s -X POST $API/auth/resend -H 'content-type: application/json' -d '{"email":"mau@exemplo.com"}'
+
+# POST /auth/login  → 200 Me + cookie · 403 EMAIL_NOT_VERIFIED (e manda código) se não confirmou o e-mail
 curl -s -c $J -X POST $API/auth/login -H 'content-type: application/json' \
   -d '{"email":"mau@exemplo.com","password":"uma-senha-boa"}'
 
@@ -208,7 +215,7 @@ curl -s -b $J -X POST $API/couple -H 'content-type: application/json' \
   -d '{"nameB":"Amor","since":"2024-06-12"}'
 
 # POST /couple/join  (com a sessão da outra pessoa; aceita minúsculas/espaços/hífen)
-curl -s -b /tmp/nos-cookies-b.txt -X POST $API/couple/join -H 'content-type: application/json' \
+curl -s -b /tmp/memories-cookies-b.txt -X POST $API/couple/join -H 'content-type: application/json' \
   -d '{"code":"k7q 2mx"}'
 
 # PATCH /couple  → Couple
@@ -275,5 +282,5 @@ curl -s -b $J -c $J -X POST $API/auth/logout -i
 - HEIC: os binários do sharp não decodificam HEVC; nesses casos a API converte com `heic-convert` (libheif em wasm)
   antes de passar pelo sharp. É mais lento, mas funciona.
 - Fotos são processadas com no máximo 2 em paralelo no processo inteiro (`sharp.concurrency(2)` + fila).
-- Helmet com `Cross-Origin-Resource-Policy: same-site` (o front em `nos.` carrega imagens de `nos-api.`).
+- Helmet com `Cross-Origin-Resource-Policy: same-site` (o front em `memories.` carrega imagens de `memories-api.`).
 - O SSE envia `retry: 3000`, `: connected` ao abrir e `: ping` a cada 25 s.

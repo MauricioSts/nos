@@ -1,21 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Copy01Icon, Share01Icon } from '@hugeicons/core-free-icons';
 import Grainient from '../rb/Grainient';
 import BlurText from '../rb/BlurText';
 import ClickSpark, { type ClickSparkHandle } from '../rb/ClickSpark';
 import { ApiError } from '../api/client';
-import { useCreateCouple, useJoinCouple, useLogin, useMe, useRegister } from '../api/hooks';
+import { useCreateCouple, useJoinCouple, useLogin, useMe, useRegister, useResendCode, useVerifyEmail } from '../api/hooks';
 import { useRealtime } from '../api/events';
 import type { Couple } from '../api/types';
 import { todayIso } from '../data';
 import { useCopy } from '../ui';
 import { toast } from '../toast';
-import { GoogleButton } from './GoogleButton';
 
-/* fundo Grainient do card de Retrospectiva em tela cheia + "Nós" em Instrument Serif 72px */
-function AuthFrame({ children, title = 'Nós', sub }: { children: ReactNode; title?: string; sub?: string }) {
+/* fundo Grainient do card de Retrospectiva em tela cheia + "Memories" em Instrument Serif 72px */
+function AuthFrame({ children, title = 'Memories', sub }: { children: ReactNode; title?: string; sub?: string }) {
   return (
     <div className="auth">
       <div className="bg">
@@ -63,7 +62,17 @@ export function Login() {
 
   const submit = (ev: FormEvent) => {
     ev.preventDefault();
-    login.mutate({ email: email.trim(), password }, { onSuccess: me => navigate(me.couple ? '/' : '/casal', { replace: true }) });
+    login.mutate(
+      { email: email.trim(), password },
+      {
+        onSuccess: me => navigate(me.couple ? '/' : '/casal', { replace: true }),
+        onError: err => {
+          if (err instanceof ApiError && err.code === 'EMAIL_NOT_VERIFIED') {
+            navigate(`/confirmar?email=${encodeURIComponent(err.fields?.email ?? email.trim())}`);
+          }
+        }
+      }
+    );
   };
 
   return (
@@ -83,7 +92,6 @@ export function Login() {
           <Link className="link" to="/criar-conta">Ainda não tem conta? <b>Criar conta</b></Link>
         </div>
       </form>
-      <GoogleButton />
     </AuthFrame>
   );
 }
@@ -105,7 +113,10 @@ export function Register() {
   const submit = (ev: FormEvent) => {
     ev.preventDefault();
     if (password.length < 8) return;
-    register.mutate({ name: name.trim(), email: email.trim(), password }, { onSuccess: () => navigate('/casal', { replace: true }) });
+    register.mutate(
+      { name: name.trim(), email: email.trim(), password },
+      { onSuccess: r => navigate(`/confirmar?email=${encodeURIComponent(r.email)}`, { replace: true }) }
+    );
   };
 
   return (
@@ -127,7 +138,86 @@ export function Register() {
           <Link className="link" to="/entrar">Já tem conta? <b>Entrar</b></Link>
         </div>
       </form>
-      <GoogleButton text="signup_with" />
+    </AuthFrame>
+  );
+}
+
+/* ---------------- Confirmar e-mail (código de 6 dígitos) ---------------- */
+
+const RESEND_SECONDS = 60;
+
+export function VerifyEmail() {
+  const redirect = useRedirectIfLoggedIn();
+  const [params] = useSearchParams();
+  const email = params.get('email') ?? '';
+  const verify = useVerifyEmail();
+  const resend = useResendCode();
+  const navigate = useNavigate();
+  const [code, setCode] = useState('');
+  const [wait, setWait] = useState(RESEND_SECONDS);
+  const e = errOf(verify.error);
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = window.setTimeout(() => setWait(w => w - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [wait]);
+
+  if (redirect) return redirect;
+  if (!email) return <Navigate to="/entrar" replace />;
+
+  const send = (value: string) =>
+    verify.mutate({ email, code: value }, { onSuccess: me => navigate(me.couple ? '/' : '/casal', { replace: true }) });
+
+  const onChange = (raw: string) => {
+    const v = raw.replace(/\D/g, '').slice(0, 6);
+    setCode(v);
+    if (v.length === 6 && !verify.isPending) send(v); // colou/digitou tudo: já confere
+  };
+
+  const submit = (ev: FormEvent) => {
+    ev.preventDefault();
+    if (code.length === 6) send(code);
+  };
+
+  const again = () =>
+    resend.mutate(email, {
+      onSuccess: () => {
+        setWait(RESEND_SECONDS);
+        setCode('');
+        verify.reset();
+        toast('Código reenviado');
+      },
+      onError: err => toast(err instanceof ApiError ? err.message : 'Não deu pra reenviar')
+    });
+
+  return (
+    <AuthFrame sub={`Mandamos um código de 6 números para ${email}`}>
+      <form onSubmit={submit} noValidate>
+        <input
+          className="code-input"
+          value={code}
+          onChange={x => onChange(x.target.value)}
+          placeholder="000000"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          autoFocus
+          spellCheck={false}
+          aria-label="Código de confirmação"
+          maxLength={7}
+        />
+        <FieldErr e={e} name="code" />
+        <FormErr e={e} shown={['code']} />
+        <div className="actions" style={{ marginTop: 18 }}>
+          <button className="pill-btn primary" type="submit" disabled={verify.isPending || code.length !== 6}>
+            {verify.isPending ? 'Conferindo…' : 'Confirmar e-mail'}
+          </button>
+          <button type="button" className="link" onClick={again} disabled={wait > 0 || resend.isPending}>
+            {wait > 0 ? `Reenviar código em ${wait}s` : resend.isPending ? 'Reenviando…' : <>Não chegou? <b>Reenviar código</b></>}
+          </button>
+          <Link className="link" to="/criar-conta">E-mail errado? <b>Corrigir</b></Link>
+        </div>
+      </form>
     </AuthFrame>
   );
 }
@@ -246,10 +336,10 @@ function Waiting({ couple }: { couple: Couple }) {
 
   const doCopy = async () => toast((await copy(code)) ? 'Código copiado' : 'Não deu pra copiar');
   const share = async () => {
-    const text = `Entra no nosso Nós com o código ${code} 💗`;
+    const text = `Entra no nosso Memories com o código ${code} 💗`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Nós', text, url: window.location.origin });
+        await navigator.share({ title: 'Memories', text, url: window.location.origin });
         return;
       } catch (e) {
         if ((e as DOMException)?.name === 'AbortError') return;
@@ -260,7 +350,7 @@ function Waiting({ couple }: { couple: Couple }) {
 
   return (
     <ClickSpark ref={spark} sparkColor={['#ff2d55', '#ff9500', '#bf5af2', '#ffffff']} sparkCount={14} sparkRadius={60} sparkSize={12} style={{ position: 'fixed', inset: 0 }}>
-      <AuthFrame title={joined ? `${joined.nameA} & ${joined.nameB}` : 'Nós'} sub={joined ? 'Agora sim, vocês dois.' : 'Esperando a outra pessoa'}>
+      <AuthFrame title={joined ? `${joined.nameA} & ${joined.nameB}` : 'Memories'} sub={joined ? 'Agora sim, vocês dois.' : 'Esperando a outra pessoa'}>
         {!joined && (
           <>
             <div className="wait-card">

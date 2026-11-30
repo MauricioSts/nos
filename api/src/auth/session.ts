@@ -6,7 +6,7 @@ import { members, sessions, users } from '../db/schema.js';
 import { forbidden, unauthorized } from '../errors.js';
 import type { Side } from '../serializers.js';
 
-export const SESSION_COOKIE = 'nos_session';
+export const SESSION_COOKIE = 'memories_session';
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const SESSION_TTL_MS = 60 * DAY_MS;
 export const RENEW_BELOW_MS = 30 * DAY_MS;

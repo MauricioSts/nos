@@ -18,6 +18,6 @@ let dummyHash: Promise<string> | null = null;
 
 /** Roda um verify "de mentira" para o tempo de resposta não revelar se o e-mail existe. */
 export async function fakeVerify(password: string): Promise<void> {
-  dummyHash ??= argon2.hash('nos-dummy-password-para-tempo-constante', OPTIONS);
+  dummyHash ??= argon2.hash('memories-dummy-password-para-tempo-constante', OPTIONS);
   await verifyPassword(await dummyHash, password);
 }

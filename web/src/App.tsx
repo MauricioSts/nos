@@ -21,7 +21,7 @@ import Retro from './screens/Retro';
 import DetailSheet from './screens/DetailSheet';
 import AddSheet from './screens/AddSheet';
 import SettingsSheet from './screens/SettingsSheet';
-import { Login, Register, CoupleSetup } from './screens/Auth';
+import { Login, Register, CoupleSetup, VerifyEmail } from './screens/Auth';
 
 // os mais pesados (WebGL / galeria 3D) ficam em chunks próprios
 const Gallery = lazy(() => import('./screens/Gallery'));
@@ -265,6 +265,7 @@ export const router = createBrowserRouter([
     children: [
       { path: '/entrar', element: <Login /> },
       { path: '/criar-conta', element: <Register /> },
+      { path: '/confirmar', element: <VerifyEmail /> },
       { path: '/casal', element: <CoupleSetup /> },
       {
         element: <Protected />,

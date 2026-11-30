@@ -16,7 +16,7 @@ describe('casal e convite', () => {
     const created = await t.app.inject({
       method: 'POST',
       url: '/couple',
-      cookies: { nos_session: a.token },
+      cookies: { memories_session: a.token },
       payload: { nameB: 'Amor', since: '2024-06-12' },
     });
     expect(created.statusCode).toBe(201);
@@ -32,7 +32,7 @@ describe('casal e convite', () => {
     expect(code).toMatch(INVITE_RE);
 
     // /me reflete o casal
-    const meAgain = await t.app.inject({ method: 'GET', url: '/me', cookies: { nos_session: a.token } });
+    const meAgain = await t.app.inject({ method: 'GET', url: '/me', cookies: { memories_session: a.token } });
     expect(meAgain.json().couple.inviteCode).toBe(code);
 
     const b = await register(t.app, 'Bia');
@@ -40,7 +40,7 @@ describe('casal e convite', () => {
     const joined = await t.app.inject({
       method: 'POST',
       url: '/couple/join',
-      cookies: { nos_session: b.token },
+      cookies: { memories_session: b.token },
       payload: { code: messy },
     });
     expect(joined.statusCode).toBe(200);
@@ -57,7 +57,7 @@ describe('casal e convite', () => {
     const third = await t.app.inject({
       method: 'POST',
       url: '/couple/join',
-      cookies: { nos_session: c.token },
+      cookies: { memories_session: c.token },
       payload: { code },
     });
     expect(third.statusCode).toBe(409);
@@ -69,14 +69,14 @@ describe('casal e convite', () => {
     const res = await t.app.inject({
       method: 'POST',
       url: '/couple/join',
-      cookies: { nos_session: u.token },
+      cookies: { memories_session: u.token },
       payload: { code: 'ZZZZZZ' },
     });
     expect(res.statusCode).toBe(404);
     const bad = await t.app.inject({
       method: 'POST',
       url: '/couple/join',
-      cookies: { nos_session: u.token },
+      cookies: { memories_session: u.token },
       payload: { code: '0OIL1' },
     });
     expect(bad.statusCode).toBe(404);
@@ -87,7 +87,7 @@ describe('casal e convite', () => {
     const created = await t.app.inject({
       method: 'POST',
       url: '/couple',
-      cookies: { nos_session: a.token },
+      cookies: { memories_session: a.token },
       payload: { nameA: 'Primeiro', nameB: 'Dois', since: '2023-01-01' },
     });
     expect(created.statusCode).toBe(201);
@@ -96,7 +96,7 @@ describe('casal e convite', () => {
     const again = await t.app.inject({
       method: 'POST',
       url: '/couple',
-      cookies: { nos_session: a.token },
+      cookies: { memories_session: a.token },
       payload: { nameB: 'Outro', since: '2023-01-01' },
     });
     expect(again.statusCode).toBe(409);
@@ -105,13 +105,13 @@ describe('casal e convite', () => {
     const otherCouple = await t.app.inject({
       method: 'POST',
       url: '/couple',
-      cookies: { nos_session: other.token },
+      cookies: { memories_session: other.token },
       payload: { nameB: 'X', since: '2023-01-01' },
     });
     const join = await t.app.inject({
       method: 'POST',
       url: '/couple/join',
-      cookies: { nos_session: a.token },
+      cookies: { memories_session: a.token },
       payload: { code: otherCouple.json().couple.inviteCode },
     });
     expect(join.statusCode).toBe(409);
@@ -122,7 +122,7 @@ describe('casal e convite', () => {
     const res = await t.app.inject({
       method: 'POST',
       url: '/couple',
-      cookies: { nos_session: a.token },
+      cookies: { memories_session: a.token },
       payload: { nameB: '', since: '2024-02-30' },
     });
     expect(res.statusCode).toBe(422);
@@ -134,7 +134,7 @@ describe('casal e convite', () => {
     const none = await t.app.inject({
       method: 'PATCH',
       url: '/couple',
-      cookies: { nos_session: a.token },
+      cookies: { memories_session: a.token },
       payload: { nameB: 'X' },
     });
     expect(none.statusCode).toBe(403);
@@ -143,13 +143,13 @@ describe('casal e convite', () => {
     await t.app.inject({
       method: 'POST',
       url: '/couple',
-      cookies: { nos_session: a.token },
+      cookies: { memories_session: a.token },
       payload: { nameB: 'Bê', since: '2024-01-01' },
     });
     const res = await t.app.inject({
       method: 'PATCH',
       url: '/couple',
-      cookies: { nos_session: a.token },
+      cookies: { memories_session: a.token },
       payload: { nameB: 'Amor', since: '2024-06-12' },
     });
     expect(res.statusCode).toBe(200);

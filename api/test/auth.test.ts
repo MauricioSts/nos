@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashToken } from '../src/auth/session.js';
-import { sessions } from '../src/db/schema.js';
+import { emailCodes, sessions } from '../src/db/schema.js';
 import { createTestApp, register, sessionCookie, uniqueEmail, type TestCtx } from './helpers.js';
 
 let t: TestCtx;
@@ -19,21 +19,37 @@ describe('auth', () => {
     expect(res.json()).toEqual({ ok: true });
   });
 
-  it('registra, devolve Me e cookie HttpOnly sem Domain/Secure em dev', async () => {
+  it('registro manda código (202, sem sessão); código certo confirma, abre sessão e devolve Me', async () => {
     const email = uniqueEmail('Reg');
     const res = await t.app.inject({
       method: 'POST',
       url: '/auth/register',
       payload: { name: '  Mau ', email, password: 'senha-segura' },
     });
-    expect(res.statusCode).toBe(201);
-    const me = res.json();
-    expect(me).toEqual({
+    expect(res.statusCode).toBe(202);
+    expect(res.json()).toEqual({ pending: true, email: email.toLowerCase() });
+    expect(res.cookies.find((c) => c.name === 'memories_session')).toBeUndefined();
+    const sent = t.mail.sent.at(-1);
+    expect(sent?.to).toBe(email.toLowerCase());
+    expect(sent?.html).toContain('Mau');
+
+    // antes de confirmar, login com a senha certa → 403 EMAIL_NOT_VERIFIED
+    const early = await t.app.inject({ method: 'POST', url: '/auth/login', payload: { email, password: 'senha-segura' } });
+    expect(early.statusCode).toBe(403);
+    expect(early.json().error.code).toBe('EMAIL_NOT_VERIFIED');
+
+    const wrong = await t.app.inject({ method: 'POST', url: '/auth/verify', payload: { email, code: '000000' === t.mail.lastCode(email) ? '111111' : '000000' } });
+    expect(wrong.statusCode).toBe(422);
+    expect(wrong.json().error.fields.code).toBe('Código incorreto.');
+
+    const ok = await t.app.inject({ method: 'POST', url: '/auth/verify', payload: { email, code: t.mail.lastCode(email).replace(/(\d{3})/, '$1 ') } });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({
       user: { id: expect.any(String), email: email.toLowerCase(), name: 'Mau' },
       couple: null,
       side: null,
     });
-    const cookie = res.cookies.find((c) => c.name === 'nos_session');
+    const cookie = ok.cookies.find((c) => c.name === 'memories_session');
     expect(cookie).toBeDefined();
     expect(cookie?.httpOnly).toBe(true);
     expect(cookie?.path).toBe('/');
@@ -41,6 +57,56 @@ describe('auth', () => {
     expect(cookie?.secure).toBeFalsy();
     expect(String(cookie?.sameSite).toLowerCase()).toBe('lax');
     expect(cookie?.maxAge).toBe(60 * 24 * 60 * 60);
+
+    const again = await t.app.inject({ method: 'POST', url: '/auth/verify', payload: { email, code: '123456' } });
+    expect(again.statusCode).toBe(409);
+    const login = await t.app.inject({ method: 'POST', url: '/auth/login', payload: { email, password: 'senha-segura' } });
+    expect(login.statusCode).toBe(200);
+  });
+
+  it('5 códigos errados travam o código; reenviar respeita 1 minuto', async () => {
+    const email = uniqueEmail('Trava');
+    await t.app.inject({ method: 'POST', url: '/auth/register', payload: { name: 'T', email, password: 'senha-segura' } });
+    const right = t.mail.lastCode(email);
+    const bad = right === '999999' ? '000000' : '999999';
+    for (let i = 0; i < 4; i++) {
+      const r = await t.app.inject({ method: 'POST', url: '/auth/verify', payload: { email, code: bad } });
+      expect(r.json().error.fields.code).toBe('Código incorreto.');
+    }
+    const fifth = await t.app.inject({ method: 'POST', url: '/auth/verify', payload: { email, code: bad } });
+    expect(fifth.json().error.fields.code).toMatch(/Tentativas demais/);
+    const locked = await t.app.inject({ method: 'POST', url: '/auth/verify', payload: { email, code: right } });
+    expect(locked.statusCode).toBe(422);
+
+    const count = t.mail.sent.length;
+    const resend = await t.app.inject({ method: 'POST', url: '/auth/resend', payload: { email } });
+    expect(resend.statusCode).toBe(204);
+    expect(t.mail.sent.length).toBe(count); // ainda dentro do minuto
+    // e-mail inexistente também 204, sem mandar nada
+    const ghost = await t.app.inject({ method: 'POST', url: '/auth/resend', payload: { email: uniqueEmail('x') } });
+    expect(ghost.statusCode).toBe(204);
+    expect(t.mail.sent.length).toBe(count);
+  });
+
+  it('código expirado → 422 pedindo outro', async () => {
+    const email = uniqueEmail('Exp');
+    await t.app.inject({ method: 'POST', url: '/auth/register', payload: { name: 'E', email, password: 'senha-segura' } });
+    await t.db.update(emailCodes).set({ expiresAt: new Date(Date.now() - 1000) });
+    const r = await t.app.inject({ method: 'POST', url: '/auth/verify', payload: { email, code: t.mail.lastCode(email) } });
+    expect(r.statusCode).toBe(422);
+    expect(r.json().error.fields.code).toMatch(/expirou/);
+  });
+
+  it('cadastrar de novo um e-mail não confirmado troca nome/senha e manda outro código', async () => {
+    const email = uniqueEmail('Redo');
+    await t.app.inject({ method: 'POST', url: '/auth/register', payload: { name: 'Errado', email, password: 'senha-velha-1' } });
+    await t.db.update(emailCodes).set({ sentAt: new Date(Date.now() - 120_000) });
+    const res = await t.app.inject({ method: 'POST', url: '/auth/register', payload: { name: 'Certo', email, password: 'senha-nova-1' } });
+    expect(res.statusCode).toBe(202);
+    const ok = await t.app.inject({ method: 'POST', url: '/auth/verify', payload: { email, code: t.mail.lastCode(email) } });
+    expect(ok.json().user.name).toBe('Certo');
+    const login = await t.app.inject({ method: 'POST', url: '/auth/login', payload: { email, password: 'senha-nova-1' } });
+    expect(login.statusCode).toBe(200);
   });
 
   it('409 para e-mail repetido (sem diferenciar maiúsculas)', async () => {
@@ -100,19 +166,19 @@ describe('auth', () => {
     expect(anon.json().error.code).toBe('UNAUTHORIZED');
 
     const { token } = await register(t.app, 'Eu');
-    const res = await t.app.inject({ method: 'GET', url: '/me', cookies: { nos_session: token } });
+    const res = await t.app.inject({ method: 'GET', url: '/me', cookies: { memories_session: token } });
     expect(res.statusCode).toBe(200);
     expect(res.json().user.name).toBe('Eu');
   });
 
   it('logout apaga a sessão e limpa o cookie', async () => {
     const { token } = await register(t.app, 'Sai');
-    const out = await t.app.inject({ method: 'POST', url: '/auth/logout', cookies: { nos_session: token } });
+    const out = await t.app.inject({ method: 'POST', url: '/auth/logout', cookies: { memories_session: token } });
     expect(out.statusCode).toBe(204);
-    const cleared = out.cookies.find((c) => c.name === 'nos_session');
+    const cleared = out.cookies.find((c) => c.name === 'memories_session');
     expect(cleared?.value ?? '').toBe('');
 
-    const after = await t.app.inject({ method: 'GET', url: '/me', cookies: { nos_session: token } });
+    const after = await t.app.inject({ method: 'GET', url: '/me', cookies: { memories_session: token } });
     expect(after.statusCode).toBe(401);
   });
 
@@ -122,7 +188,7 @@ describe('auth', () => {
       .update(sessions)
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(sessions.tokenHash, hashToken(token)));
-    const res = await t.app.inject({ method: 'GET', url: '/me', cookies: { nos_session: token } });
+    const res = await t.app.inject({ method: 'GET', url: '/me', cookies: { memories_session: token } });
     expect(res.statusCode).toBe(401);
   });
 
@@ -132,7 +198,7 @@ describe('auth', () => {
       .update(sessions)
       .set({ expiresAt: new Date(Date.now() + 5 * 24 * 3600 * 1000) })
       .where(eq(sessions.tokenHash, hashToken(token)));
-    const res = await t.app.inject({ method: 'GET', url: '/me', cookies: { nos_session: token } });
+    const res = await t.app.inject({ method: 'GET', url: '/me', cookies: { memories_session: token } });
     expect(res.statusCode).toBe(200);
     expect(sessionCookie(res)).toBe(token);
     const [row] = await t.db.select().from(sessions).where(eq(sessions.tokenHash, hashToken(token)));

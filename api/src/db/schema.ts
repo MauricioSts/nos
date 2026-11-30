@@ -30,10 +30,9 @@ export const users = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     email: citext('email').notNull().unique(),
     name: text('name').notNull(),
-    /** null = conta criada só com o Google (sem senha) */
-    passwordHash: text('password_hash'),
-    /** `sub` do ID token do Google (id estável da conta Google) */
-    googleSub: text('google_sub').unique(),
+    passwordHash: text('password_hash').notNull(),
+    /** null = ainda não confirmou o e-mail (não consegue entrar) */
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   () => [check('users_name_length', sql`char_length("name") between 1 and 40`)],
@@ -53,6 +52,17 @@ export const sessions = pgTable(
   },
   (t) => [index('sessions_user_id_idx').on(t.userId)],
 );
+
+/** Código de confirmação de e-mail em aberto (um por usuário; só o hash fica no banco). */
+export const emailCodes = pgTable('email_codes', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  codeHash: text('code_hash').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const couples = pgTable('couples', {
   id: uuid('id').primaryKey().defaultRandom(),

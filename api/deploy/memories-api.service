@@ -1,15 +1,15 @@
 [Unit]
-Description=Nós API (Fastify)
+Description=Memories API (Fastify)
 After=network-online.target postgresql.service
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=nos
-Group=nos
-WorkingDirectory=/opt/nos/api
-EnvironmentFile=/opt/nos/api/.env
-ExecStart=/usr/bin/node /opt/nos/api/dist/server.js
+User=memories
+Group=memories
+WorkingDirectory=/opt/memories/api
+EnvironmentFile=/opt/memories/api/.env
+ExecStart=/usr/bin/node /opt/memories/api/dist/server.js
 Restart=always
 RestartSec=3
 # Arquivos criados pelo serviço: 750 nos diretórios, 640 nos arquivos
@@ -20,7 +20,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/nos/media
+ReadWritePaths=/var/lib/memories/media
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true

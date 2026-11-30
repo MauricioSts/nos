@@ -30,7 +30,7 @@ export type Ctx = {
 
 /* ---------------- preferências locais (só tema e vidro) ---------------- */
 
-const KEY = 'nos.prefs';
+const KEY = 'memories.prefs';
 type Prefs = { mode: ThemeMode; glass: number };
 const loadPrefs = (): Prefs => {
   try {

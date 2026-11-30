@@ -24,7 +24,7 @@ interface SseEvent {
 async function openStream(token: string) {
   const controller = new AbortController();
   const res = await fetch(`${base}/events`, {
-    headers: { cookie: `nos_session=${token}`, origin: FRONT_ORIGIN, accept: 'text/event-stream' },
+    headers: { cookie: `memories_session=${token}`, origin: FRONT_ORIGIN, accept: 'text/event-stream' },
     signal: controller.signal,
   });
   const reader = res.body!.getReader();
@@ -91,7 +91,7 @@ describe('SSE /events', () => {
       const put = await t.app.inject({
         method: 'PUT',
         url: `/memories/${memory.id}/rating`,
-        cookies: { nos_session: c1.b },
+        cookies: { memories_session: c1.b },
         payload: { score: 9, note: 'que dia!' },
       });
       expect(put.statusCode).toBe(200);
@@ -116,14 +116,14 @@ describe('SSE /events', () => {
       const created = await t.app.inject({
         method: 'POST',
         url: '/couple',
-        cookies: { nos_session: a.token },
+        cookies: { memories_session: a.token },
         payload: { nameB: 'Depois', since: '2025-01-01' },
       });
       const b = await register(t.app, 'Depois');
       await t.app.inject({
         method: 'POST',
         url: '/couple/join',
-        cookies: { nos_session: b.token },
+        cookies: { memories_session: b.token },
         payload: { code: created.json().couple.inviteCode },
       });
       await stream.pump(() => stream.events.some((e) => e.event === 'member.joined'));
@@ -141,7 +141,7 @@ describe('SSE /events', () => {
       await stream.pump(() => stream.events.some((e) => e.event === ':connected'));
       const m = (await createMemory(t.app, c.a)).json();
       await stream.pump(() => stream.events.some((e) => e.event === 'memory.created'));
-      await t.app.inject({ method: 'DELETE', url: `/memories/${m.id}`, cookies: { nos_session: c.a } });
+      await t.app.inject({ method: 'DELETE', url: `/memories/${m.id}`, cookies: { memories_session: c.a } });
       await stream.pump(() => stream.events.some((e) => e.event === 'memory.deleted'));
       expect(stream.events.find((e) => e.event === 'memory.deleted')!.data).toEqual({ id: m.id });
     } finally {

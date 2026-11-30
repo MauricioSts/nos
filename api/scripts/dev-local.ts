@@ -36,7 +36,7 @@ if (fresh) {
 
 const db: Db = drizzle({ client, schema });
 if (await seedDatabase(db, mediaDir, process.env.SEED_PASSWORD ?? 'senha1234')) {
-  console.log('seed ok — logins: mau@nos.local / amor@nos.local (senha: senha1234)');
+  console.log('seed ok — logins: mau@memories.local / amor@memories.local (senha: senha1234)');
 }
 
 const app = await buildApp({

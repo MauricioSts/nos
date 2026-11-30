@@ -38,14 +38,14 @@ const SAMPLE: SampleMemory[] = [
 
 const photosDir = fileURLToPath(new URL('../../seed-photos/', import.meta.url));
 
-/** Cria 2 usuários, o casal e as 11 memórias do protótipo. Idempotente: não faz nada se mau@nos.local existir. */
+/** Cria 2 usuários, o casal e as 11 memórias do protótipo. Idempotente: não faz nada se mau@memories.local existir. */
 export async function seedDatabase(db: Db, mediaDir: string, password: string): Promise<boolean> {
-  const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, 'mau@nos.local')).limit(1);
+  const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, 'mau@memories.local')).limit(1);
   if (existing.length > 0) return false;
   await mkdir(mediaDir, { recursive: true, mode: 0o750 });
   const passwordHash = await hashPassword(password);
-  const [mau] = await db.insert(users).values({ name: 'Mau', email: 'mau@nos.local', passwordHash }).returning();
-  const [amor] = await db.insert(users).values({ name: 'Amor', email: 'amor@nos.local', passwordHash }).returning();
+  const [mau] = await db.insert(users).values({ name: 'Mau', email: 'mau@memories.local', passwordHash }).returning();
+  const [amor] = await db.insert(users).values({ name: 'Amor', email: 'amor@memories.local', passwordHash }).returning();
   if (!mau || !amor) throw new Error('falha ao criar usuários');
 
   const [couple] = await db

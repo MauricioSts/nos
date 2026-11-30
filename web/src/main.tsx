@@ -22,7 +22,7 @@ const queryClient = new QueryClient({
 // 401 em qualquer chamada (fora de /auth/*): limpa o cache e vai pra /entrar
 onUnauthorized(() => {
   const p = window.location.pathname;
-  if (p === '/entrar' || p === '/criar-conta') return; // já está na entrada: nada a fazer (evita loop com o /me)
+  if (p === '/entrar' || p === '/criar-conta' || p === '/confirmar') return; // já está na entrada: nada a fazer (evita loop com o /me)
   router.navigate('/entrar', { replace: true });
   queueMicrotask(() => queryClient.clear());
 });

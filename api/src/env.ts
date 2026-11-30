@@ -17,9 +17,13 @@ const EnvSchema = z.object({
         .filter(Boolean),
     ),
   COOKIE_DOMAIN: z.string().optional(),
-  /** Client ID OAuth (Web) do Google. Sem ele, POST /auth/google responde 404. */
-  GOOGLE_CLIENT_ID: z.string().trim().optional().transform((s) => s || undefined),
-  MEDIA_DIR: z.string().min(1).default('/var/lib/nos/media'),
+  /** SMTP para o código de confirmação. Sem SMTP_HOST o código só aparece no log. */
+  SMTP_HOST: z.string().trim().optional().transform((s) => s || undefined),
+  SMTP_PORT: z.coerce.number().int().positive().default(465),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().default('Memories <nao-responda@mauriciosts.com>'),
+  MEDIA_DIR: z.string().min(1).default('/var/lib/memories/media'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 

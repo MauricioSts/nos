@@ -11,6 +11,21 @@ import sharp from 'sharp';
 import { buildApp, type BuildAppOptions } from '../src/app.js';
 import type { Db } from '../src/db/index.js';
 import * as schema from '../src/db/schema.js';
+import type { MailMessage, Mailer } from '../src/mail.js';
+
+/** Mailer de teste: guarda os e-mails; `lastCode(email)` devolve o último código mandado. */
+export class TestMailer implements Mailer {
+  sent: MailMessage[] = [];
+  async send(msg: MailMessage) {
+    this.sent.push(msg);
+  }
+  lastCode(email: string): string {
+    const m = [...this.sent].reverse().find((x) => x.to.toLowerCase() === email.toLowerCase());
+    const code = m?.text.match(/(\d{3}) (\d{3})/);
+    if (!code) throw new Error(`nenhum código para ${email}`);
+    return `${code[1]}${code[2]}`;
+  }
+}
 
 export const PUBLIC_URL = 'http://api.test';
 export const FRONT_ORIGIN = 'http://localhost:5173';
@@ -32,6 +47,7 @@ export interface TestCtx {
   db: Db;
   client: PGlite;
   mediaDir: string;
+  mail: TestMailer;
   close(): Promise<void>;
 }
 
@@ -39,7 +55,8 @@ export async function createTestApp(overrides: Partial<BuildAppOptions> = {}): P
   const client = new PGlite({ extensions: { citext } });
   await client.exec(migrationSql());
   const db: Db = drizzle({ client, schema });
-  const mediaDir = await mkdtemp(join(tmpdir(), 'nos-media-'));
+  const mediaDir = await mkdtemp(join(tmpdir(), 'memories-media-'));
+  const mail = new TestMailer();
   const app = await buildApp({
     db,
     mediaDir,
@@ -47,14 +64,17 @@ export async function createTestApp(overrides: Partial<BuildAppOptions> = {}): P
     corsOrigins: [FRONT_ORIGIN],
     cookie: { secure: false },
     rateLimits: { auth: 10_000, upload: 10_000, global: 100_000 },
+    mailer: mail,
     ...overrides,
   });
+  (app as FastifyInstance & { testMail?: TestMailer }).testMail = mail;
   await app.ready();
   return {
     app,
     db,
     client,
     mediaDir,
+    mail,
     async close() {
       await app.close();
       await client.close();
@@ -67,19 +87,28 @@ let counter = 0;
 export const uniqueEmail = (prefix = 'user') => `${prefix}.${Date.now()}.${++counter}@teste.com`;
 
 export function sessionCookie(res: { cookies: { name: string; value: string }[] }): string {
-  const c = res.cookies.find((x) => x.name === 'nos_session');
-  if (!c || !c.value) throw new Error('cookie nos_session ausente');
+  const c = res.cookies.find((x) => x.name === 'memories_session');
+  if (!c || !c.value) throw new Error('cookie memories_session ausente');
   return c.value;
 }
 
+/** Cria a conta e confirma o e-mail com o código (já logado no fim). */
 export async function register(app: FastifyInstance, name = 'Pessoa', email = uniqueEmail()) {
   const res = await app.inject({
     method: 'POST',
     url: '/auth/register',
     payload: { name, email, password: 'senha-segura-123' },
   });
-  if (res.statusCode !== 201) throw new Error(`register falhou: ${res.statusCode} ${res.body}`);
-  return { token: sessionCookie(res), me: res.json(), email };
+  if (res.statusCode !== 202) throw new Error(`register falhou: ${res.statusCode} ${res.body}`);
+  const mail = (app as FastifyInstance & { testMail?: TestMailer }).testMail;
+  if (!mail) throw new Error('app sem TestMailer');
+  const verified = await app.inject({
+    method: 'POST',
+    url: '/auth/verify',
+    payload: { email, code: mail.lastCode(email) },
+  });
+  if (verified.statusCode !== 200) throw new Error(`verify falhou: ${verified.statusCode} ${verified.body}`);
+  return { token: sessionCookie(verified), me: verified.json(), email };
 }
 
 /** Cria um casal completo (a + b) e devolve os tokens. */
@@ -89,7 +118,7 @@ export async function createCouple(app: FastifyInstance) {
   const created = await app.inject({
     method: 'POST',
     url: '/couple',
-    cookies: { nos_session: a.token },
+    cookies: { memories_session: a.token },
     payload: { nameB: 'Bia', since: '2024-06-12' },
   });
   if (created.statusCode !== 201) throw new Error(`couple falhou: ${created.body}`);
@@ -97,7 +126,7 @@ export async function createCouple(app: FastifyInstance) {
   const joined = await app.inject({
     method: 'POST',
     url: '/couple/join',
-    cookies: { nos_session: b.token },
+    cookies: { memories_session: b.token },
     payload: { code },
   });
   if (joined.statusCode !== 200) throw new Error(`join falhou: ${joined.body}`);
@@ -118,7 +147,7 @@ export interface FilePart {
 
 /** Monta um corpo multipart/form-data (campos de texto antes dos arquivos, como o front). */
 export function multipart(fields: Record<string, string>, files: FilePart[]) {
-  const boundary = `----nosTestBoundary${Math.random().toString(16).slice(2)}`;
+  const boundary = `----memoriesTestBoundary${Math.random().toString(16).slice(2)}`;
   const chunks: Buffer[] = [];
   for (const [name, value] of Object.entries(fields)) {
     chunks.push(
@@ -163,7 +192,7 @@ export async function createMemory(
   const res = await app.inject({
     method: 'POST',
     url: '/memories',
-    cookies: { nos_session: token },
+    cookies: { memories_session: token },
     payload: body.payload,
     headers: body.headers,
   });

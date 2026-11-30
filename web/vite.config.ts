@@ -9,8 +9,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Nós',
-        short_name: 'Nós',
+        name: 'Memories',
+        short_name: 'Memories',
         description: 'Memórias a dois',
         lang: 'pt-BR',
         start_url: '/',
@@ -34,7 +34,7 @@ export default defineConfig({
             urlPattern: ({ url }) => url.pathname.startsWith('/media/'),
             handler: 'CacheFirst',
             options: {
-              cacheName: 'nos-media',
+              cacheName: 'memories-media',
               expiration: { maxEntries: 300 },
               // só 200: resposta opaca (status 0, de <img> no-cors) não pode ir pro cache — ela esconderia
               // um 401/404 pra sempre e seria devolvida ao pedido CORS do WebGL (CircularGallery), que falha.

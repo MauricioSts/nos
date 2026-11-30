@@ -28,7 +28,7 @@ afterAll(async () => {
   await t.close();
 });
 
-const auth = (token: string) => ({ cookies: { nos_session: token } });
+const auth = (token: string) => ({ cookies: { memories_session: token } });
 
 describe('memórias', () => {
   it('cria memória (multipart) com nota/comentário no lado de quem criou', async () => {

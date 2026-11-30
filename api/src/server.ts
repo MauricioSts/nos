@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { buildApp } from './app.js';
-import { createGoogleVerifier } from './auth/google.js';
+import { createSmtpMailer } from './mail.js';
 import { createPgDb } from './db/index.js';
 import { loadEnv } from './env.js';
 
@@ -18,7 +18,9 @@ const app = await buildApp({
   corsOrigins: env.CORS_ORIGINS,
   // Em dev: sem Domain e sem Secure.
   cookie: isProd ? { secure: true, domain: env.COOKIE_DOMAIN } : { secure: false },
-  googleVerifier: env.GOOGLE_CLIENT_ID ? createGoogleVerifier(env.GOOGLE_CLIENT_ID) : null,
+  mailer: env.SMTP_HOST
+    ? createSmtpMailer({ host: env.SMTP_HOST, port: env.SMTP_PORT, user: env.SMTP_USER, pass: env.SMTP_PASS, from: env.SMTP_FROM })
+    : undefined,
   trustProxy: true, // atrás do Caddy (a API só escuta em 127.0.0.1)
   logger: {
     level: env.LOG_LEVEL,
@@ -29,7 +31,7 @@ const app = await buildApp({
         'res.headers["set-cookie"]',
         'password',
         '*.password',
-        '*.credential',
+        '*.code',
       ],
       censor: '[oculto]',
     },

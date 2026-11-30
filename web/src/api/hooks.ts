@@ -82,10 +82,10 @@ export function useLogin() {
   });
 }
 
-export function useGoogleLogin() {
+export function useVerifyEmail() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (credential: string) => api<Me>('/auth/google', { method: 'POST', body: { credential } }),
+    mutationFn: (b: { email: string; code: string }) => api<Me>('/auth/verify', { method: 'POST', body: b }),
     onSuccess: me => {
       qc.clear();
       qc.setQueryData(qk.me, me);
@@ -93,14 +93,18 @@ export function useGoogleLogin() {
   });
 }
 
+export function useResendCode() {
+  return useMutation({
+    mutationFn: (email: string) => api<void>('/auth/resend', { method: 'POST', body: { email } })
+  });
+}
+
 export function useRegister() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (b: { name: string; email: string; password: string }) => api<Me>('/auth/register', { method: 'POST', body: b }),
-    onSuccess: me => {
-      qc.clear();
-      qc.setQueryData(qk.me, me);
-    }
+    mutationFn: (b: { name: string; email: string; password: string }) =>
+      api<{ pending: true; email: string }>('/auth/register', { method: 'POST', body: b }),
+    onSuccess: () => qc.clear()
   });
 }
 

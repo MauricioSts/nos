@@ -1,8 +1,8 @@
 {
-  "name": "nos-api",
+  "name": "memories-api",
   "version": "1.0.0",
   "private": true,
-  "description": "API do app Nós (memórias do casal)",
+  "description": "API do app Memories (memórias do casal)",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -27,8 +27,8 @@
     "argon2": "^0.41.1",
     "drizzle-orm": "^0.44.2",
     "fastify": "^5.3.3",
-    "google-auth-library": "^11.3.4",
     "heic-convert": "^2.1.0",
+    "nodemailer": "^7.0.13",
     "pg": "^8.16.0",
     "sharp": "^0.34.2",
     "zod": "^3.25.0"
@@ -36,6 +36,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.2",
     "@types/node": "^22.15.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.15.2",
     "drizzle-kit": "^0.31.1",
     "tsx": "^4.19.4",
