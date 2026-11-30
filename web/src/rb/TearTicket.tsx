@@ -696,7 +696,7 @@ const TearTicket: React.FC<TearTicketProps> = ({
             </div>
           </div>
           <svg className="tear-ticket__fibres" aria-hidden="true">
-            {geo.bridges.map((b, i) => (
+            {geo.bridges.map((_b, i) => (
               <g key={i}>
                 <path
                   ref={el => {
