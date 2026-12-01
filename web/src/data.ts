@@ -49,5 +49,11 @@ export const isNew = (m: Memory, me: Side) => m.createdBy !== me && !(m.seenBy ?
 export const nameOf = (c: Couple, w: Side) => (w === 'a' ? c.nameA : c.nameB);
 /** "" = sem lugar */
 export const placeLabel = (p: string) => p || 'Algum lugar';
+/** "3 fotos · 1 vídeo" */
+export const mediaLabel = (m: { photos: { kind: 'photo' | 'video' }[] }) => {
+  const v = m.photos.filter(p => p.kind === 'video').length;
+  const f = m.photos.length - v;
+  return [f && `${f} ${f === 1 ? 'foto' : 'fotos'}`, v && `${v} ${v === 1 ? 'vídeo' : 'vídeos'}`].filter(Boolean).join(' · ');
+};
 /** inicial pro avatar, segura com nome vazio */
 export const initial = (s: string) => (s.trim()[0] ?? '?').toUpperCase();

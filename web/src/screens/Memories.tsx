@@ -3,7 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { Search01Icon } from '@hugeicons/core-free-icons';
 import PulseHeart from '../rb/PulseHeart';
 import { Skel, type Ctx } from '../ui';
-import { avg, CATEGORIES, fmtDate, fmtScore, initial, isNew, MONTHS, parseDate, placeLabel, type CategoryId, type Memory } from '../data';
+import { avg, CATEGORIES, fmtDate, fmtScore, initial, isNew, mediaLabel, MONTHS, parseDate, placeLabel, type CategoryId, type Memory } from '../data';
 
 type Sort = 'recentes' | 'notas' | 'favoritas';
 
@@ -94,7 +94,7 @@ export default function Memories({ memories, loading, couple, me, openMemory, to
                 <div className="ph">
                   <img src={m.photos[0]?.url} width={m.photos[0]?.width} height={m.photos[0]?.height} alt="" loading={i > 1 ? 'lazy' : 'eager'} />
                   {isNew(m, me) && <span className="new-badge">Novo</span>}
-                  {m.photos.length > 1 && <span className="count">{m.photos.length} fotos</span>}
+                  {(m.photos.length > 1 || m.photos[0]?.kind === 'video') && <span className="count">{mediaLabel(m)}</span>}
                   <div className="over">
                     <h3>{m.title}</h3>
                     <p>{fmtDate(m.date)} · {placeLabel(m.place)}</p>

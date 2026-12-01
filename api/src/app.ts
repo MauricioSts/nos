@@ -8,7 +8,9 @@ import { resolveSession, setSessionCookie, SESSION_COOKIE, type AuthContext, typ
 import type { AppContext, RateLimits } from './context.js';
 import type { Db } from './db/index.js';
 import { errorBody, rateLimited, toErrorResponse, validation } from './errors.js';
-import { MAX_FILE_BYTES } from './media/pipeline.js';
+import { MAX_VIDEO_BYTES, removeFiles, videoPath, videoSourcePath } from './media/pipeline.js';
+import { configureMediaCache } from './media/cache.js';
+import { VideoQueue } from './media/video.js';
 import { logMailer, type Mailer } from './mail.js';
 import { EventBus } from './realtime/bus.js';
 import { PushService, webPushSender, type PushSender, type VapidConfig } from './push/service.js';
@@ -43,6 +45,8 @@ export interface BuildAppOptions {
   pushSender?: PushSender;
   /** espera antes do aviso de comentário (testes) */
   commentDebounceMs?: number;
+  /** RAM pro cache de imagens (bytes); omitido = 256 MB */
+  mediaCacheBytes?: number;
 }
 
 const DEFAULT_LIMITS: RateLimits = { auth: 10, upload: 30, global: 300 };
@@ -54,13 +58,16 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     bodyLimit: 1024 * 1024,
   });
 
+  if (opts.mediaCacheBytes !== undefined) configureMediaCache(opts.mediaCacheBytes);
+  const bus = opts.bus ?? new EventBus();
+  const publicUrl = opts.publicUrl.replace(/\/+$/, '');
   const ctx: AppContext = {
     db: opts.db,
     mediaDir: opts.mediaDir,
-    publicUrl: opts.publicUrl.replace(/\/+$/, ''),
+    publicUrl,
     corsOrigins: opts.corsOrigins,
     cookie: opts.cookie,
-    bus: opts.bus ?? new EventBus(),
+    bus,
     limits: { ...DEFAULT_LIMITS, ...opts.rateLimits },
     mailer: opts.mailer ?? logMailer((line) => app.log.warn(line)),
     push: new PushService(
@@ -70,9 +77,21 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
       (msg, err) => app.log.warn({ err }, msg),
       opts.commentDebounceMs,
     ),
+    videos: new VideoQueue(
+      opts.db,
+      {
+        source: (coupleId, id) => videoSourcePath(opts.mediaDir, coupleId, id),
+        video: (coupleId, id) => videoPath(opts.mediaDir, coupleId, id),
+        remove: removeFiles,
+      },
+      bus,
+      publicUrl,
+      (msg, err) => app.log.warn({ err }, msg),
+    ),
   };
 
   app.decorate('pushService', ctx.push);
+  app.decorate('videoQueue', ctx.videos);
   app.decorateRequest('auth', null);
 
   // JSON: aceita corpo vazio (ex.: DELETE com content-type json) e devolve 422 em JSON inválido.
@@ -140,7 +159,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
 
   await app.register(multipart, {
     limits: {
-      fileSize: MAX_FILE_BYTES,
+      fileSize: MAX_VIDEO_BYTES,
       files: 30,
       fields: 30,
       fieldSize: 64 * 1024,
@@ -152,6 +171,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   app.addHook('preClose', async () => {
     ctx.bus.closeAll();
     ctx.push.cancelAll();
+    ctx.videos.stop();
   });
 
   app.get('/health', async () => ({ ok: true }));

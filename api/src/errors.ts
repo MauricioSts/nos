@@ -1,6 +1,7 @@
 import { ZodError } from 'zod';
 
 export type ErrorCode =
+  | 'RANGE_NOT_SATISFIABLE'
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
   | 'EMAIL_NOT_VERIFIED'

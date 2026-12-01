@@ -27,8 +27,13 @@ export interface MeDto {
 
 export interface PhotoDto {
   id: string;
+  /** 'video': url/thumbUrl são o pôster; o vídeo em si está em videoUrl quando status = 'ready' */
+  kind: 'photo' | 'video';
   url: string;
   thumbUrl: string;
+  videoUrl: string | null;
+  status: 'processing' | 'ready' | 'failed';
+  durationMs: number | null;
   width: number;
   height: number;
   position: number;
@@ -92,7 +97,20 @@ export function photoUrls(publicUrl: string, p: { id: string; hash: string }) {
 
 export function serializePhoto(p: PhotoRow, publicUrl: string): PhotoDto {
   const { url, thumbUrl } = photoUrls(publicUrl, p);
-  return { id: p.id, url, thumbUrl, width: p.width, height: p.height, position: p.position };
+  const videoUrl =
+    p.kind === 'video' && p.status === 'ready' ? `${publicUrl.replace(/\/+$/, '')}/media/${p.id}/video?v=${p.hash}` : null;
+  return {
+    id: p.id,
+    kind: p.kind,
+    url,
+    thumbUrl,
+    videoUrl,
+    status: p.status,
+    durationMs: p.durationMs ?? null,
+    width: p.width,
+    height: p.height,
+    position: p.position,
+  };
 }
 
 export function serializeMemory(

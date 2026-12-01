@@ -130,9 +130,21 @@ export const photos = pgTable(
     width: integer('width').notNull(),
     height: integer('height').notNull(),
     hash: text('hash').notNull(),
+    /** 'photo' ou 'video' (vídeo também tem pôster nas variantes full/thumb) */
+    kind: text('kind').$type<'photo' | 'video'>().notNull().default('photo'),
+    /** formato da variante full: 'webp' (antigas) ou 'avif' */
+    format: text('format').$type<'webp' | 'avif'>().notNull().default('webp'),
+    /** vídeo: 'processing' enquanto o ffmpeg comprime, depois 'ready' ou 'failed' */
+    status: text('status').$type<'processing' | 'ready' | 'failed'>().notNull().default('ready'),
+    durationMs: integer('duration_ms'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('photos_memory_position_idx').on(t.memoryId, t.position)],
+  (t) => [
+    index('photos_memory_position_idx').on(t.memoryId, t.position),
+    check('photos_kind_check', sql`"kind" in ('photo', 'video')`),
+    check('photos_format_check', sql`"format" in ('webp', 'avif')`),
+    check('photos_status_check', sql`"status" in ('processing', 'ready', 'failed')`),
+  ],
 );
 
 export const ratings = pgTable(

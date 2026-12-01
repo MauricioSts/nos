@@ -189,7 +189,11 @@ export function useCreateMemory() {
 }
 
 const fileName = (b: Blob, i: number) =>
-  b instanceof File && b.name ? b.name : `foto-${i + 1}.${b.type === 'image/png' ? 'png' : b.type === 'image/webp' ? 'webp' : 'jpg'}`;
+  b instanceof File && b.name
+    ? b.name
+    : b.type.startsWith('video/')
+      ? `video-${i + 1}.${b.type === 'video/quicktime' ? 'mov' : 'mp4'}`
+      : `foto-${i + 1}.${b.type === 'image/png' ? 'png' : b.type === 'image/webp' ? 'webp' : 'jpg'}`;
 
 export function useUpdateMemory() {
   const qc = useQueryClient();

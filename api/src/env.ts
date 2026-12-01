@@ -28,6 +28,8 @@ const EnvSchema = z.object({
   VAPID_PRIVATE_KEY: z.string().trim().optional().transform((s) => s || undefined),
   VAPID_SUBJECT: z.string().default('https://memories.mauriciosts.com'),
   MEDIA_DIR: z.string().min(1).default('/var/lib/memories/media'),
+  /** RAM reservada pro cache de imagens servidas */
+  MEDIA_CACHE_MB: z.coerce.number().int().min(0).default(256),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 

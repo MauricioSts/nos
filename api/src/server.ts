@@ -25,6 +25,7 @@ const app = await buildApp({
     env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY
       ? { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT }
       : undefined,
+  mediaCacheBytes: env.MEDIA_CACHE_MB * 1024 * 1024,
   trustProxy: true, // atrás do Caddy (a API só escuta em 127.0.0.1)
   logger: {
     level: env.LOG_LEVEL,
@@ -61,6 +62,10 @@ process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
 try {
   await app.listen({ port: env.PORT, host: env.HOST });
+  // vídeos que estavam comprimindo quando o serviço caiu/reiniciou
+  await (app as typeof app & { videoQueue: { recover(): Promise<void> } }).videoQueue
+    .recover()
+    .catch((err) => app.log.error({ err }, 'falha ao retomar vídeos'));
 } catch (err) {
   app.log.error({ err }, 'falha ao subir o servidor');
   await pool.end();

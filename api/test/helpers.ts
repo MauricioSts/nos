@@ -13,6 +13,7 @@ import type { Db } from '../src/db/index.js';
 import * as schema from '../src/db/schema.js';
 import type { MailMessage, Mailer } from '../src/mail.js';
 import type { PushService } from '../src/push/service.js';
+import type { VideoQueue } from '../src/media/video.js';
 
 /** Mailer de teste: guarda os e-mails; `lastCode(email)` devolve o último código mandado. */
 export class TestMailer implements Mailer {
@@ -50,6 +51,7 @@ export interface TestCtx {
   mediaDir: string;
   mail: TestMailer;
   push: PushService;
+  videos: VideoQueue;
   close(): Promise<void>;
 }
 
@@ -78,6 +80,7 @@ export async function createTestApp(overrides: Partial<BuildAppOptions> = {}): P
     mediaDir,
     mail,
     push: (app as FastifyInstance & { pushService: PushService }).pushService,
+    videos: (app as FastifyInstance & { videoQueue: VideoQueue }).videoQueue,
     async close() {
       await app.close();
       await client.close();

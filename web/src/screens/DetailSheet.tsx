@@ -1,13 +1,44 @@
 import { useEffect, useRef, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Calendar03Icon, Location01Icon, Cancel01Icon, Delete02Icon, PencilEdit02Icon } from '@hugeicons/core-free-icons';
+import { Calendar03Icon, Location01Icon, Cancel01Icon, Delete02Icon, PencilEdit02Icon, VolumeHighIcon, VolumeOffIcon } from '@hugeicons/core-free-icons';
 import Stack from '../rb/Stack';
 import PeekRating from '../rb/PeekRating';
 import PulseHeart from '../rb/PulseHeart';
 import CountUp from '../rb/CountUp';
 import { Sheet } from '../ui';
 import { useRate } from '../api/hooks';
-import { avg, CATEGORIES, fmtDate, fmtScore, initial, nameOf, placeLabel, type Couple, type Memory, type Who } from '../data';
+import { avg, CATEGORIES, fmtDate, fmtScore, initial, mediaLabel, nameOf, placeLabel, type Couple, type Memory, type Who } from '../data';
+import type { Photo } from '../api/types';
+
+/** foto ou vídeo (vídeo toca mudo em loop, como Live Photo; o botão liga o som) */
+function Media({ p, alt, style }: { p: Photo; alt: string; style?: React.CSSProperties }) {
+  const [muted, setMuted] = useState(true);
+  if (p.kind !== 'video') return <img src={p.url} width={p.width} height={p.height} alt={alt} draggable={false} style={style} />;
+  if (!p.videoUrl) {
+    return (
+      <div className="vid" style={style}>
+        <img src={p.url} width={p.width} height={p.height} alt={alt} draggable={false} />
+        <span className="vid-badge">{p.status === 'failed' ? 'não deu pra processar o vídeo' : 'processando vídeo…'}</span>
+      </div>
+    );
+  }
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  return (
+    <div className="vid" style={style}>
+      <video src={p.videoUrl} poster={p.url} width={p.width} height={p.height} muted={muted} autoPlay loop playsInline preload="metadata" aria-label={alt} />
+      <button
+        className="vid-sound"
+        aria-label={muted ? 'Ligar o som' : 'Desligar o som'}
+        onPointerDown={stop}
+        onMouseDown={stop}
+        onTouchStart={stop}
+        onClick={e => { stop(e); setMuted(v => !v); }}
+      >
+        <HugeiconsIcon icon={muted ? VolumeOffIcon : VolumeHighIcon} size={18} />
+      </button>
+    </div>
+  );
+}
 
 const LABELS = ['1 · fraco', '2', '3', '4', '5 · ok', '6', '7 · bom', '8', '9 · incrível', '10 · inesquecível'];
 
@@ -61,13 +92,13 @@ export default function DetailSheet({ memory: m, couple, me, isDark, onClose, on
             frame={0}
             tilt={14}
             sendToBackOnClick
-            cards={m.photos.map((p, i) => <img key={p.id} src={p.url} width={p.width} height={p.height} alt={`${m.title}, foto ${i + 1}`} draggable={false} />)}
+            cards={m.photos.map((p, i) => <Media key={p.id} p={p} alt={`${m.title}, ${p.kind === 'video' ? 'vídeo' : 'foto'} ${i + 1}`} />)}
           />
-        ) : (
-          <img src={m.photos[0]?.url} width={m.photos[0]?.width} height={m.photos[0]?.height} alt={m.title} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 24, boxShadow: 'var(--shadow)' }} />
-        )}
+        ) : m.photos[0] ? (
+          <Media p={m.photos[0]} alt={m.title} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 24, boxShadow: 'var(--shadow)', overflow: 'hidden' }} />
+        ) : null}
       </div>
-      {m.photos.length > 1 && <p className="hint">toque ou arraste pra ver as {m.photos.length} fotos</p>}
+      {m.photos.length > 1 && <p className="hint">toque ou arraste pra ver · {mediaLabel(m)}</p>}
 
       <h2 className="d-title">{m.title}</h2>
       <div className="meta">

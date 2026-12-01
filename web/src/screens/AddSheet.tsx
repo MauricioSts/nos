@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ImageAdd01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
+import { ImageAdd01Icon, Cancel01Icon, PlayIcon } from '@hugeicons/core-free-icons';
 import BounceCards from '../rb/BounceCards';
 import PeekRating from '../rb/PeekRating';
 import { Sheet, Spark } from '../ui';
@@ -12,13 +12,15 @@ import { toast } from '../toast';
 
 const MAX = 10;
 
-// comprime no cliente: lado maior 2000px, JPEG 0.85 (mesma ideia do toDataUrl do protótipo, gerando Blob)
+const MAX_VIDEO_MB = 300;
+
+// comprime no cliente: lado maior 1600px (o mesmo que o servidor guarda), JPEG 0.85 — envio bem mais leve
 const toBlob = (file: File) =>
   new Promise<Blob>(resolve => {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      const max = 2000;
+      const max = 1600;
       const k = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * k);
@@ -35,9 +37,54 @@ const toBlob = (file: File) =>
     img.src = url;
   });
 
+const isVideo = (f: File) => f.type.startsWith('video/') || /\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name);
+
+const VIDEO_FALLBACK =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#2c2c2e"/><path d="M48 38v44l36-22z" fill="#fff"/></svg>');
+
+/** quadro do começo do vídeo pra prévia (o servidor gera o pôster de verdade) */
+const videoPoster = (file: File) =>
+  new Promise<string>(resolve => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    let settled = false;
+    const done = (out: string) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      v.removeAttribute('src');
+      v.load();
+      URL.revokeObjectURL(url);
+      resolve(out);
+    };
+    const timer = window.setTimeout(() => done(VIDEO_FALLBACK), 8000);
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = 'auto';
+    v.onloadeddata = () => { v.currentTime = Math.min(0.5, (v.duration || 1) / 2); };
+    v.onseeked = () => {
+      const k = Math.min(1, 480 / Math.max(v.videoWidth || 1, v.videoHeight || 1));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(v.videoWidth * k));
+      c.height = Math.max(1, Math.round(v.videoHeight * k));
+      try {
+        c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height);
+        c.toBlob(b => done(b ? URL.createObjectURL(b) : VIDEO_FALLBACK), 'image/jpeg', 0.8);
+      } catch {
+        done(VIDEO_FALLBACK);
+      }
+    };
+    v.onerror = () => done(VIDEO_FALLBACK);
+    v.src = url;
+    v.load();
+  });
+
 type Item =
   | { kind: 'existing'; key: string; photo: Photo }
-  | { kind: 'new'; key: string; blob: Blob; preview: string };
+  | { kind: 'new'; key: string; blob: Blob; preview: string; video: boolean };
+
+const itemIsVideo = (it: Item) => (it.kind === 'existing' ? it.photo.kind === 'video' : it.video);
 
 const srcOf = (it: Item) => (it.kind === 'existing' ? it.photo.thumbUrl : it.preview);
 
@@ -87,10 +134,21 @@ export default function AddSheet({ couple, me, editing, onClose, onSaved }: {
     if (!files?.length) return;
     const room = MAX - items.length;
     if (room <= 0) return;
+    const chosen = [...files].slice(0, room);
+    const big = chosen.filter(f => isVideo(f) && f.size > MAX_VIDEO_MB * 1024 * 1024);
+    if (big.length) toast(`Vídeo grande demais (máx. ${MAX_VIDEO_MB} MB). Corte e tente de novo.`);
+    const usable = chosen.filter(f => !big.includes(f));
+    if (!usable.length) return;
     setBusy(true);
     try {
-      const blobs = await Promise.all([...files].slice(0, room).map(toBlob));
-      const next: Item[] = blobs.map((blob, i) => ({ kind: 'new', key: `n${Date.now()}-${i}`, blob, preview: URL.createObjectURL(blob) }));
+      const next: Item[] = await Promise.all(
+        usable.map(async (f, i): Promise<Item> => {
+          const key = `n${Date.now()}-${i}`;
+          if (isVideo(f)) return { kind: 'new', key, blob: f, preview: await videoPoster(f), video: true };
+          const blob = await toBlob(f);
+          return { kind: 'new', key, blob, preview: URL.createObjectURL(blob), video: false };
+        })
+      );
       setItems(p => [...p, ...next].slice(0, MAX));
     } finally {
       setBusy(false);
@@ -166,13 +224,13 @@ export default function AddSheet({ couple, me, editing, onClose, onSaved }: {
         )
       }
     >
-      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" multiple hidden onChange={e => { pick(e.target.files); e.target.value = ''; }} />
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*,video/mp4,video/quicktime,video/*" multiple hidden onChange={e => { pick(e.target.files); e.target.value = ''; }} />
       {items.length === 0 ? (
         <button className="pick" onClick={() => input.current?.click()} style={{ marginTop: 10 }} disabled={busy}>
           <span style={{ display: 'grid', placeItems: 'center', gap: 8 }}>
             <HugeiconsIcon icon={ImageAdd01Icon} size={34} color="var(--pink)" />
-            <span>{busy ? 'Carregando…' : <><b>Escolher fotos</b> da galeria</>}</span>
-            <span style={{ fontSize: 13, color: 'var(--label3)' }}>até 10 fotos por memória</span>
+            <span>{busy ? 'Carregando…' : <><b>Escolher fotos e vídeos</b> da galeria</>}</span>
+            <span style={{ fontSize: 13, color: 'var(--label3)' }}>até 10 por memória · vídeo até 5 min</span>
           </span>
         </button>
       ) : (
@@ -192,15 +250,16 @@ export default function AddSheet({ couple, me, editing, onClose, onSaved }: {
               animationDelay={0.1}
             />
             <button className="pill-btn more" onClick={() => input.current?.click()} disabled={busy || sending || items.length >= MAX}>
-              {busy ? 'Carregando…' : `+ fotos (${items.length}/10)`}
+              {busy ? 'Carregando…' : `+ adicionar (${items.length}/10)`}
             </button>
           </div>
-          <div className="ph-strip" role="list" aria-label="Fotos da memória">
+          <div className="ph-strip" role="list" aria-label="Fotos e vídeos da memória">
             {items.map((it, i) => (
               <div className="ph-item" role="listitem" key={it.key}>
-                <img className="thumb" src={srcOf(it)} width={56} height={56} alt={`Foto ${i + 1}`} />
+                <img className="thumb" src={srcOf(it)} width={56} height={56} alt={`${itemIsVideo(it) ? 'Vídeo' : 'Foto'} ${i + 1}`} />
+                {itemIsVideo(it) && <span className="ph-play" aria-hidden="true"><HugeiconsIcon icon={PlayIcon} size={14} /></span>}
                 {items.length > 1 && !sending && (
-                  <button className="ph-x" onClick={() => removeItem(it.key)} aria-label={`Remover foto ${i + 1}`}>
+                  <button className="ph-x" onClick={() => removeItem(it.key)} aria-label={`Remover ${itemIsVideo(it) ? 'vídeo' : 'foto'} ${i + 1}`}>
                     <HugeiconsIcon icon={Cancel01Icon} size={12} strokeWidth={2.6} />
                   </button>
                 )}
@@ -239,7 +298,7 @@ export default function AddSheet({ couple, me, editing, onClose, onSaved }: {
         <label style={{ alignItems: 'flex-start' }}><textarea value={note} onChange={e => setNote(e.target.value)} placeholder="O que ficou na memória…" maxLength={240} /></label>
       </div>
 
-      {!ok && !busy && <p className="hint" style={{ marginTop: 18 }}>Adicione pelo menos uma foto e um título pra guardar.</p>}
+      {!ok && !busy && <p className="hint" style={{ marginTop: 18 }}>Adicione pelo menos uma foto ou vídeo e um título pra guardar.</p>}
     </Sheet>
   );
 }

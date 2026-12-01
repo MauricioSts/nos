@@ -3,6 +3,7 @@ import type { Db } from './db/index.js';
 import type { Mailer } from './mail.js';
 import type { PushService } from './push/service.js';
 import type { EventBus } from './realtime/bus.js';
+import type { VideoQueue } from './media/video.js';
 
 export interface RateLimits {
   /** login/registro, por IP, por minuto */
@@ -23,6 +24,7 @@ export interface AppContext {
   limits: RateLimits;
   mailer: Mailer;
   push: PushService;
+  videos: VideoQueue;
 }
 
-export const MAX_UPLOAD_REQUEST_BYTES = 160 * 1024 * 1024;
+export const MAX_UPLOAD_REQUEST_BYTES = 600 * 1024 * 1024;

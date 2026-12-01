@@ -60,7 +60,7 @@ export async function seedDatabase(db: Db, mediaDir: string, password: string): 
 
   for (const [i, m] of SAMPLE.entries()) {
     const files = await Promise.all(
-      m.photos.map(async (name) => ({ buffer: await readFile(`${photosDir}${name}.jpg`), filename: `${name}.jpg` })),
+      m.photos.map(async (name) => ({ type: 'image' as const, buffer: await readFile(`${photosDir}${name}.jpg`), filename: `${name}.jpg` })),
     );
     const processed = await processImages(files, assertImages(files), mediaDir, couple.id, randomUUID);
     const memoryId = randomUUID();
@@ -79,7 +79,7 @@ export async function seedDatabase(db: Db, mediaDir: string, password: string): 
         updatedAt: createdAt,
       });
       await tx.insert(photos).values(
-        processed.map((p, position) => ({ id: p.id, memoryId, position, width: p.width, height: p.height, hash: p.hash })),
+        processed.map((p, position) => ({ id: p.id, memoryId, position, width: p.width, height: p.height, hash: p.hash, format: p.format })),
       );
       await tx.insert(ratings).values([
         { memoryId, side: 'a', score: m.ratings.a, note: m.notes.a },

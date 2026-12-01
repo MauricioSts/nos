@@ -33,11 +33,12 @@ export default defineConfig({
         // a API JSON fica de fora do SW (quem cuida é o TanStack Query); só as imagens de /media/* entram
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/media/'),
+            // vídeo fica de fora: o <video> pede por Range (206) e o navegador já faz o cache dele
+            urlPattern: ({ url }) => url.pathname.startsWith('/media/') && !url.pathname.endsWith('/video'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'memories-media',
-              expiration: { maxEntries: 300 },
+              expiration: { maxEntries: 1500 },
               // só 200: resposta opaca (status 0, de <img> no-cors) não pode ir pro cache — ela esconderia
               // um 401/404 pra sempre e seria devolvida ao pedido CORS do WebGL (CircularGallery), que falha.
               cacheableResponse: { statuses: [200] },

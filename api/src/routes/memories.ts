@@ -10,11 +10,12 @@ import {
   MAX_PHOTOS_PER_MEMORY,
   assertImages,
   filesOfPhoto,
+  photoDir,
   processImages,
   removeFiles,
   type ProcessedPhoto,
 } from '../media/pipeline.js';
-import { checkUploadSize, readUpload } from '../media/upload.js';
+import { checkUploadSize, discardUpload, readUpload } from '../media/upload.js';
 import type { MemoryDto } from '../serializers.js';
 import {
   MEMORY_NOT_FOUND,
@@ -89,10 +90,24 @@ const orderSchema = z.object({
     .max(MAX_PHOTOS_PER_MEMORY, 'Informe a nova ordem das fotos.'),
 });
 
-const TOO_MANY_PHOTOS = `Cada memória pode ter no máximo ${MAX_PHOTOS_PER_MEMORY} fotos.`;
+const TOO_MANY_PHOTOS = `Cada memória pode ter no máximo ${MAX_PHOTOS_PER_MEMORY} fotos e vídeos.`;
+
+const photoRow = (p: ProcessedPhoto) => ({
+  id: p.id,
+  width: p.width,
+  height: p.height,
+  hash: p.hash,
+  kind: p.kind,
+  format: p.format,
+  status: p.status,
+  durationMs: p.durationMs,
+});
 
 export const memoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, { ctx }) => {
-  const { db, publicUrl, mediaDir, bus, push } = ctx;
+  const { db, publicUrl, mediaDir, bus, push, videos } = ctx;
+  const enqueueVideos = (coupleId: string, list: ProcessedPhoto[]) => {
+    for (const p of list) if (p.kind === 'video') videos.enqueue(p.id, coupleId);
+  };
 
   const uploadLimit = {
     max: ctx.limits.upload,
@@ -139,15 +154,22 @@ export const memoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     { config: { rateLimit: uploadLimit }, preValidation: checkUploadSize },
     async (request, reply) => {
       const auth = requireCouple(request);
-      const upload = await readUpload(request, MAX_PHOTOS_PER_MEMORY);
-      const input = parseOrThrow(createFieldsSchema, upload.fields);
-      if (upload.files.length === 0) {
-        throw validation('Adicione pelo menos uma foto.', { photos: 'Adicione pelo menos uma foto.' });
+      const upload = await readUpload(request, MAX_PHOTOS_PER_MEMORY, photoDir(mediaDir, auth.coupleId));
+      let input: z.infer<typeof createFieldsSchema>;
+      let kinds: ReturnType<typeof assertImages>;
+      try {
+        input = parseOrThrow(createFieldsSchema, upload.fields);
+        if (upload.files.length === 0) {
+          throw validation('Adicione pelo menos uma foto.', { photos: 'Adicione pelo menos uma foto.' });
+        }
+        if (upload.overflow > 0) {
+          throw validation(TOO_MANY_PHOTOS, { photos: TOO_MANY_PHOTOS });
+        }
+        kinds = assertImages(upload.files);
+      } catch (err) {
+        await discardUpload(upload.files);
+        throw err;
       }
-      if (upload.overflow > 0) {
-        throw validation(TOO_MANY_PHOTOS, { photos: TOO_MANY_PHOTOS });
-      }
-      const kinds = assertImages(upload.files);
       const processed = await processImages(upload.files, kinds, mediaDir, auth.coupleId, randomUUID);
 
       const memoryId = randomUUID();
@@ -164,14 +186,7 @@ export const memoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
           });
           await tx.insert(memoryViews).values({ memoryId, side: auth.side });
           await tx.insert(photos).values(
-            processed.map((p, i) => ({
-              id: p.id,
-              memoryId,
-              position: i,
-              width: p.width,
-              height: p.height,
-              hash: p.hash,
-            })),
+            processed.map((p, i) => ({ ...photoRow(p), memoryId, position: i })),
           );
           const score = input.score ?? null;
           const note = input.note ?? null;
@@ -187,6 +202,7 @@ export const memoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       const memory = await getMemoryOrThrow(db, publicUrl, auth.coupleId, memoryId);
       bus.publish(auth.coupleId, 'memory.created', memory);
       push.notifyNewMemory(memoryId);
+      enqueueVideos(auth.coupleId, processed);
       return reply.code(201).send(memory);
     },
   );
@@ -294,12 +310,18 @@ export const memoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       }
       const remaining = Math.max(0, MAX_PHOTOS_PER_MEMORY - existing.length);
 
-      const upload = await readUpload(request, remaining);
-      if (upload.overflow > 0) throw conflict(TOO_MANY_PHOTOS);
-      if (upload.files.length === 0) {
-        throw validation('Selecione pelo menos uma foto.', { photos: 'Selecione pelo menos uma foto.' });
+      const upload = await readUpload(request, remaining, photoDir(mediaDir, auth.coupleId));
+      let kinds: ReturnType<typeof assertImages>;
+      try {
+        if (upload.overflow > 0) throw conflict(TOO_MANY_PHOTOS);
+        if (upload.files.length === 0) {
+          throw validation('Selecione pelo menos uma foto.', { photos: 'Selecione pelo menos uma foto.' });
+        }
+        kinds = assertImages(upload.files);
+      } catch (err) {
+        await discardUpload(upload.files);
+        throw err;
       }
-      const kinds = assertImages(upload.files);
       const processed: ProcessedPhoto[] = await processImages(
         upload.files,
         kinds,
@@ -320,14 +342,7 @@ export const memoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
           const maxPos = agg?.maxPos;
           const start = typeof maxPos === 'number' ? maxPos + 1 : 0;
           await tx.insert(photos).values(
-            processed.map((p, i) => ({
-              id: p.id,
-              memoryId: id,
-              position: start + i,
-              width: p.width,
-              height: p.height,
-              hash: p.hash,
-            })),
+            processed.map((p, i) => ({ ...photoRow(p), memoryId: id, position: start + i })),
           );
           await touchMemory(tx, id);
         });
@@ -338,6 +353,7 @@ export const memoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
 
       const memory = await getMemoryOrThrow(db, publicUrl, auth.coupleId, id);
       publishUpdated(auth.coupleId, memory);
+      enqueueVideos(auth.coupleId, processed);
       return memory;
     },
   );

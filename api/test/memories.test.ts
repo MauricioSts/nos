@@ -64,7 +64,8 @@ describe('memórias', () => {
     expect(p.width).toBeGreaterThan(0);
     expect(p.height).toBeGreaterThan(0);
     expect(new Date(m.createdAt).toISOString()).toBe(m.createdAt);
-    expect(existsSync(join(t.mediaDir, couple1.coupleId, `${p.id}-full.webp`))).toBe(true);
+    expect(existsSync(join(t.mediaDir, couple1.coupleId, `${p.id}-full.avif`))).toBe(true);
+    expect(p).toMatchObject({ kind: 'photo', status: 'ready', videoUrl: null });
     expect(existsSync(join(t.mediaDir, couple1.coupleId, `${p.id}-thumb.webp`))).toBe(true);
   });
 
@@ -165,7 +166,7 @@ describe('memórias', () => {
   it('DELETE apaga a memória e os arquivos', async () => {
     const created = (await createMemory(t.app, couple1.a)).json();
     const photoId = created.photos[0].id;
-    const file = join(t.mediaDir, couple1.coupleId, `${photoId}-full.webp`);
+    const file = join(t.mediaDir, couple1.coupleId, `${photoId}-full.avif`);
     expect(existsSync(file)).toBe(true);
     const res = await t.app.inject({ method: 'DELETE', url: `/memories/${created.id}`, ...auth(couple1.b) });
     expect(res.statusCode).toBe(204);
@@ -220,7 +221,7 @@ describe('fotos', () => {
     expect(res.json().photos.map((p: { width: number }) => p.width)).toEqual([40, 30]);
   });
 
-  it('redimensiona para no máximo 1600px (full) e 480px (thumb), webp, sem metadados', async () => {
+  it('redimensiona para no máximo 1600px (full, avif) e 480px (thumb, webp), sem metadados', async () => {
     const big = await sharp({ create: { width: 2400, height: 1200, channels: 3, background: '#336699' } })
       .jpeg()
       .withMetadata({ exif: { IFD0: { Copyright: 'teste' } } })
@@ -233,8 +234,9 @@ describe('fotos', () => {
     const p = res.json().photos[0];
     expect(p.width).toBe(1600);
     expect(p.height).toBe(800);
-    const full = await sharp(join(t.mediaDir, couple1.coupleId, `${p.id}-full.webp`)).metadata();
-    expect(full.format).toBe('webp');
+    const full = await sharp(join(t.mediaDir, couple1.coupleId, `${p.id}-full.avif`)).metadata();
+    expect(full.format).toBe('heif');
+    expect(full.compression).toBe('av1');
     expect(full.exif).toBeUndefined();
     const thumb = await sharp(join(t.mediaDir, couple1.coupleId, `${p.id}-thumb.webp`)).metadata();
     expect(thumb.width).toBe(480);
@@ -319,16 +321,20 @@ describe('fotos', () => {
       ...auth(couple1.b),
     });
     expect(res.statusCode).toBe(200);
-    expect(res.headers['content-type']).toBe('image/webp');
+    expect(res.headers['content-type']).toBe('image/avif');
     expect(res.headers['cache-control']).toBe('private, max-age=31536000, immutable');
     expect(res.headers['access-control-allow-origin']).toBe(FRONT_ORIGIN);
     expect(res.headers['access-control-allow-credentials']).toBe('true');
     expect(String(res.headers['vary'])).toMatch(/origin/i);
     expect(res.headers['cross-origin-resource-policy']).toBe('same-site');
-    expect(res.rawPayload.subarray(8, 12).toString('ascii')).toBe('WEBP');
+    expect(res.rawPayload.subarray(4, 12).toString('ascii')).toBe('ftypavif');
 
     const thumb = await t.app.inject({ method: 'GET', url: `/media/${p.id}/thumb`, ...auth(couple1.a) });
     expect(thumb.statusCode).toBe(200);
+    expect(thumb.headers['content-type']).toBe('image/webp');
+    // segunda leitura vem do cache em RAM, igual
+    const again = await t.app.inject({ method: 'GET', url: `/media/${p.id}/thumb`, ...auth(couple1.a) });
+    expect(again.rawPayload.equals(thumb.rawPayload)).toBe(true);
 
     const badVariant = await t.app.inject({ method: 'GET', url: `/media/${p.id}/original`, ...auth(couple1.a) });
     expect(badVariant.statusCode).toBe(404);
