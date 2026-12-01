@@ -11,6 +11,8 @@ const sender: PushSender = {
   },
 };
 
+const comments = () => sent.filter((s) => s.payload.title.includes('comentou'));
+
 let t: TestCtx;
 let c: Awaited<ReturnType<typeof createCouple>>;
 
@@ -79,10 +81,10 @@ describe('aviso de comentário', () => {
       await t.app.inject({ method: 'PUT', url: `/memories/${m.id}/rating`, ...auth(c.b), payload: { note } });
     }
     await t.push.flush();
-    expect(sent).toHaveLength(1);
-    expect(sent[0].endpoint).toBe('https://push.test/ana');
-    expect(sent[0].payload).toMatchObject({ title: 'Bia comentou em “Cinema”', body: 'Amei o filme!' });
-    expect(sent[0].payload.url).toContain(m.id);
+    expect(comments()).toHaveLength(1);
+    expect(comments()[0].endpoint).toBe('https://push.test/ana');
+    expect(comments()[0].payload).toMatchObject({ title: 'Bia comentou em “Cinema”', body: 'Amei o filme!' });
+    expect(comments()[0].payload.url).toContain(m.id);
   });
 
   it('não avisa quando quem criou comenta na própria memória, nem quando só muda a nota', async () => {
@@ -91,7 +93,7 @@ describe('aviso de comentário', () => {
     await t.app.inject({ method: 'PUT', url: `/memories/${m.id}/rating`, ...auth(c.a), payload: { note: 'meu' } });
     await t.app.inject({ method: 'PUT', url: `/memories/${m.id}/rating`, ...auth(c.b), payload: { score: 7 } });
     await t.push.flush();
-    expect(sent).toHaveLength(0);
+    expect(comments()).toHaveLength(0);
   });
 
   it('não avisa se o comentário foi apagado antes de disparar', async () => {
@@ -100,7 +102,7 @@ describe('aviso de comentário', () => {
     await t.app.inject({ method: 'PUT', url: `/memories/${m.id}/rating`, ...auth(c.b), payload: { note: 'ops' } });
     await t.app.inject({ method: 'PUT', url: `/memories/${m.id}/rating`, ...auth(c.b), payload: { note: null } });
     await t.push.flush();
-    expect(sent).toHaveLength(0);
+    expect(comments()).toHaveLength(0);
   });
 
   it('inscrição expirada é apagada', async () => {
@@ -109,8 +111,24 @@ describe('aviso de comentário', () => {
     const m = (await createMemory(t.app, c.a)).json();
     await t.app.inject({ method: 'PUT', url: `/memories/${m.id}/rating`, ...auth(c.b), payload: { note: 'oi' } });
     await t.push.flush();
-    expect(sent).toHaveLength(0);
+    expect(comments()).toHaveLength(0);
     const rows = await t.client.query(`select endpoint from push_subscriptions`);
     expect(rows.rows.map((r) => (r as { endpoint: string }).endpoint)).toEqual(['https://push.test/bia']);
+  });
+});
+
+describe('aviso de memória nova', () => {
+  it('avisa só a outra pessoa quando sai memória nova', async () => {
+    const fresh = await createCouple(t.app);
+    await subscribe(fresh.a, 'https://push.test/nova-a');
+    await subscribe(fresh.b, 'https://push.test/nova-b');
+    sent.length = 0;
+    const m = (await createMemory(t.app, fresh.a, { title: 'Praia' })).json();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(sent).toHaveLength(1);
+    expect(sent[0].endpoint).toBe('https://push.test/nova-b');
+    expect(sent[0].payload.title).toContain('criou uma memória nova');
+    expect(sent[0].payload.body).toContain('Praia');
+    expect(sent[0].payload.url).toContain(m.id);
   });
 });

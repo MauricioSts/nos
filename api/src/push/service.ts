@@ -120,6 +120,28 @@ export class PushService {
     this.pending.clear();
   }
 
+  /** Avisa a outra pessoa do casal que saiu memória nova. Não espera: a memória já nasce completa. */
+  notifyNewMemory(memoryId: string): void {
+    if (!this.enabled) return;
+    this.sendNewMemoryNotice(memoryId).catch((err) => this.log('falha no aviso de memória nova', err));
+  }
+
+  async sendNewMemoryNotice(memoryId: string): Promise<number> {
+    const [memory] = await this.db.select().from(memories).where(eq(memories.id, memoryId));
+    if (!memory) return 0;
+    const sides = await this.db.select().from(members).where(eq(members.coupleId, memory.coupleId));
+    const partner = sides.find((m) => m.side !== memory.createdBy);
+    if (!partner) return 0;
+    const [couple] = await this.db.select().from(couples).where(eq(couples.id, memory.coupleId));
+    const name = couple ? (memory.createdBy === 'a' ? couple.nameA : couple.nameB) : 'Seu amor';
+    return this.sendToUser(partner.userId, {
+      title: `${name} criou uma memória nova`,
+      body: memory.place ? `“${memory.title}” · ${memory.place}` : `“${memory.title}”`,
+      url: `/memorias?m=${memoryId}`,
+      tag: `memory:${memoryId}`,
+    });
+  }
+
   private async sendCommentNotice(memoryId: string, commenterSide: 'a' | 'b'): Promise<void> {
     const [memory] = await this.db.select().from(memories).where(eq(memories.id, memoryId));
     if (!memory || memory.createdBy === commenterSide) return;

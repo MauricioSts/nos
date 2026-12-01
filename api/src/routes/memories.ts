@@ -186,6 +186,7 @@ export const memoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
 
       const memory = await getMemoryOrThrow(db, publicUrl, auth.coupleId, memoryId);
       bus.publish(auth.coupleId, 'memory.created', memory);
+      push.notifyNewMemory(memoryId);
       return reply.code(201).send(memory);
     },
   );

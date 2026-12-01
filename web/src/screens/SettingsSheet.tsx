@@ -28,8 +28,8 @@ export default function SettingsSheet(p: {
   const togglePush = (on: boolean) =>
     (on ? push.enable() : push.disable()).catch(e => toast(e instanceof Error ? e.message : 'Não deu pra ativar as notificações'));
   const pushHint: Record<typeof push.state, string> = {
-    on: `Você recebe um aviso quando ${other} comentar numa memória sua.`,
-    off: `Receba um aviso quando ${other} comentar numa memória sua.`,
+    on: `Você recebe um aviso quando ${other} criar uma memória ou comentar numa memória sua.`,
+    off: `Receba um aviso quando ${other} criar uma memória ou comentar numa memória sua.`,
     loading: '…',
     denied: 'As notificações estão bloqueadas pra este site. Libere nos ajustes do navegador.',
     'needs-install': 'No iPhone, adicione o Memories à Tela de Início (Compartilhar → Adicionar à Tela de Início) e abra por lá pra ativar.',
@@ -94,13 +94,13 @@ export default function SettingsSheet(p: {
       <p className="f-label">Notificações</p>
       <div className="card" style={{ borderRadius: 14 }}>
         <div className="set-row">
-          <span>Avisar quando comentarem</span>
+          <span>Avisar memórias e comentários</span>
           <SquishSwitch
             {...sw}
             checked={push.state === 'on'}
             disabled={push.state !== 'on' && push.state !== 'off'}
             onChange={togglePush}
-            ariaLabel="Avisar quando comentarem nas minhas memórias"
+            ariaLabel="Avisar quando criarem memórias ou comentarem nas minhas"
           />
         </div>
       </div>
