@@ -1,6 +1,15 @@
 import { and, asc, desc, eq, gte, inArray, lte } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
-import { memories, photos, ratings, type MemoryRow, type PhotoRow, type RatingRow } from '../db/schema.js';
+import {
+  memories,
+  memoryViews,
+  photos,
+  ratings,
+  type MemoryRow,
+  type MemoryViewRow,
+  type PhotoRow,
+  type RatingRow,
+} from '../db/schema.js';
 import { notFound } from '../errors.js';
 import { serializeMemory, type MemoryDto } from '../serializers.js';
 
@@ -15,6 +24,7 @@ async function hydrate(db: Db, publicUrl: string, rows: MemoryRow[]): Promise<Me
     .where(inArray(photos.memoryId, ids))
     .orderBy(asc(photos.memoryId), asc(photos.position));
   const ratingRows = await db.select().from(ratings).where(inArray(ratings.memoryId, ids));
+  const viewRows = await db.select().from(memoryViews).where(inArray(memoryViews.memoryId, ids));
 
   const photosBy = new Map<string, PhotoRow[]>();
   for (const p of photoRows) {
@@ -28,7 +38,15 @@ async function hydrate(db: Db, publicUrl: string, rows: MemoryRow[]): Promise<Me
     list.push(r);
     ratingsBy.set(r.memoryId, list);
   }
-  return rows.map((m) => serializeMemory(m, photosBy.get(m.id) ?? [], ratingsBy.get(m.id) ?? [], publicUrl));
+  const viewsBy = new Map<string, MemoryViewRow[]>();
+  for (const v of viewRows) {
+    const list = viewsBy.get(v.memoryId) ?? [];
+    list.push(v);
+    viewsBy.set(v.memoryId, list);
+  }
+  return rows.map((m) =>
+    serializeMemory(m, photosBy.get(m.id) ?? [], ratingsBy.get(m.id) ?? [], publicUrl, viewsBy.get(m.id) ?? []),
+  );
 }
 
 export async function listMemories(
@@ -84,4 +102,14 @@ export async function lockMemory(tx: Db, coupleId: string, id: string): Promise<
 
 export async function touchMemory(tx: Db, id: string): Promise<void> {
   await tx.update(memories).set({ updatedAt: new Date() }).where(eq(memories.id, id));
+}
+
+/** Marca a memória como vista por um lado. Devolve true se é a primeira vez. */
+export async function markSeen(db: Db, memoryId: string, side: 'a' | 'b'): Promise<boolean> {
+  const inserted = await db
+    .insert(memoryViews)
+    .values({ memoryId, side })
+    .onConflictDoNothing()
+    .returning({ side: memoryViews.side });
+  return inserted.length > 0;
 }

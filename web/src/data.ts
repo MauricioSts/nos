@@ -42,6 +42,9 @@ export const todayIso = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+/** a outra pessoa criou e você ainda não abriu nem comentou */
+export const isNew = (m: Memory, me: Side) => m.createdBy !== me && !(m.seenBy ?? [me]).includes(me);
+
 /** nome exibido de cada lado */
 export const nameOf = (c: Couple, w: Side) => (w === 'a' ? c.nameA : c.nameB);
 /** "" = sem lugar */

@@ -36,6 +36,7 @@ export interface Memory {
   ratings: { a?: number; b?: number };  // inteiros 1–10
   notes: { a?: string; b?: string };    // 0–240 caracteres
   createdBy: Side;
+  seenBy: Side[];                 // lados que já abriram/comentaram (quem criou sempre está)
   createdAt: string;
   updatedAt: string;
 }

@@ -11,6 +11,8 @@ import { errorBody, rateLimited, toErrorResponse, validation } from './errors.js
 import { MAX_FILE_BYTES } from './media/pipeline.js';
 import { logMailer, type Mailer } from './mail.js';
 import { EventBus } from './realtime/bus.js';
+import { PushService, webPushSender, type PushSender, type VapidConfig } from './push/service.js';
+import { pushRoutes } from './routes/push.js';
 import { authRoutes } from './routes/auth.js';
 import { coupleRoutes } from './routes/couple.js';
 import { eventRoutes } from './routes/events.js';
@@ -35,6 +37,12 @@ export interface BuildAppOptions {
   bus?: EventBus;
   /** envio do código de confirmação; omitido = só loga */
   mailer?: Mailer;
+  /** chaves VAPID; omitido = notificações desligadas */
+  vapid?: VapidConfig;
+  /** substitui o envio real (testes) */
+  pushSender?: PushSender;
+  /** espera antes do aviso de comentário (testes) */
+  commentDebounceMs?: number;
 }
 
 const DEFAULT_LIMITS: RateLimits = { auth: 10, upload: 30, global: 300 };
@@ -55,8 +63,16 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     bus: opts.bus ?? new EventBus(),
     limits: { ...DEFAULT_LIMITS, ...opts.rateLimits },
     mailer: opts.mailer ?? logMailer((line) => app.log.warn(line)),
+    push: new PushService(
+      opts.db,
+      opts.pushSender ?? (opts.vapid ? webPushSender(opts.vapid) : null),
+      opts.vapid?.publicKey ?? (opts.pushSender ? 'test-public-key' : null),
+      (msg, err) => app.log.warn({ err }, msg),
+      opts.commentDebounceMs,
+    ),
   };
 
+  app.decorate('pushService', ctx.push);
   app.decorateRequest('auth', null);
 
   // JSON: aceita corpo vazio (ex.: DELETE com content-type json) e devolve 422 em JSON inválido.
@@ -135,6 +151,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   // Encerra conexões SSE para o close() não ficar esperando.
   app.addHook('preClose', async () => {
     ctx.bus.closeAll();
+    ctx.push.cancelAll();
   });
 
   app.get('/health', async () => ({ ok: true }));
@@ -144,6 +161,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   await app.register(memoryRoutes, { ctx });
   await app.register(mediaRoutes, { ctx });
   await app.register(eventRoutes, { ctx });
+  await app.register(pushRoutes, { ctx });
 
   return app;
 }

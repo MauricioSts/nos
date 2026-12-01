@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['icon.svg', 'apple-touch-icon.png', 'push-sw.js'],
       manifest: {
         name: 'Memories',
         short_name: 'Memories',
@@ -28,6 +28,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: '/index.html',
+        // push e clique na notificação (aviso de comentário)
+        importScripts: ['/push-sw.js'],
         // a API JSON fica de fora do SW (quem cuida é o TanStack Query); só as imagens de /media/* entram
         runtimeCaching: [
           {

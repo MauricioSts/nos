@@ -162,6 +162,11 @@ img { display: block; }
 .mcard .over h3 { font-family: var(--serif); font-size: 28px; line-height: 1.05; font-weight: 400; margin: 0; text-wrap: balance; }
 .mcard .over p { margin: 4px 0 0; font-size: 14px; opacity: 0.85; }
 .mcard .count { position: absolute; top: 12px; right: 12px; z-index: 1; font-size: 13px; font-weight: 600; color: #fff; padding: 4px 9px; border-radius: 999px; background: rgba(0, 0, 0, 0.32); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+/* selo "Novo": a outra pessoa postou e você ainda não abriu nem comentou */
+.new-badge { position: absolute; top: 12px; left: 12px; z-index: 1; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: #fff; padding: 4px 10px; border-radius: 999px; background: var(--pink); box-shadow: 0 0 0 0 color-mix(in srgb, var(--pink) 60%, transparent); animation: new-pulse 2.4s ease-out infinite; }
+.new-badge.inline { position: static; display: inline-block; vertical-align: 0.15em; margin-right: 8px; font-size: 10px; padding: 2px 7px; }
+@keyframes new-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pink) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 8px transparent; } }
+@media (prefers-reduced-motion: reduce) { .new-badge { animation: none; } }
 .mcard .foot { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; gap: 10px; }
 .duo { display: flex; gap: 14px; align-items: center; font-variant-numeric: tabular-nums; }
 .duo span { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 15px; }

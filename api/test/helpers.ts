@@ -12,6 +12,7 @@ import { buildApp, type BuildAppOptions } from '../src/app.js';
 import type { Db } from '../src/db/index.js';
 import * as schema from '../src/db/schema.js';
 import type { MailMessage, Mailer } from '../src/mail.js';
+import type { PushService } from '../src/push/service.js';
 
 /** Mailer de teste: guarda os e-mails; `lastCode(email)` devolve o último código mandado. */
 export class TestMailer implements Mailer {
@@ -48,6 +49,7 @@ export interface TestCtx {
   client: PGlite;
   mediaDir: string;
   mail: TestMailer;
+  push: PushService;
   close(): Promise<void>;
 }
 
@@ -75,6 +77,7 @@ export async function createTestApp(overrides: Partial<BuildAppOptions> = {}): P
     client,
     mediaDir,
     mail,
+    push: (app as FastifyInstance & { pushService: PushService }).pushService,
     async close() {
       await app.close();
       await client.close();

@@ -23,6 +23,10 @@ const EnvSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   SMTP_FROM: z.string().default('Memories <nao-responda@mauriciosts.com>'),
+  /** Web Push (aviso de comentário). Sem as duas chaves, fica desligado. */
+  VAPID_PUBLIC_KEY: z.string().trim().optional().transform((s) => s || undefined),
+  VAPID_PRIVATE_KEY: z.string().trim().optional().transform((s) => s || undefined),
+  VAPID_SUBJECT: z.string().default('https://memories.mauriciosts.com'),
   MEDIA_DIR: z.string().min(1).default('/var/lib/memories/media'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });

@@ -9,11 +9,12 @@ import GradualBlur from './rb/GradualBlur';
 
 import { ApiError } from './api/client';
 import type { Me } from './api/types';
-import { useDeleteMemory, useMe, useMemories, useUpdateMemory } from './api/hooks';
+import { useDeleteMemory, useMarkSeen, useMe, useMemories, useUpdateMemory } from './api/hooks';
+import { syncPushSubscription } from './api/push';
 import { useRealtime } from './api/events';
 import { toast } from './toast';
 import { TAB_PATH, tabFromPath, Toaster, usePrefs, Skel, type Ctx, type Tab } from './ui';
-import type { Memory } from './data';
+import { isNew, type Memory } from './data';
 
 import Home from './screens/Home';
 import Memories from './screens/Memories';
@@ -110,6 +111,34 @@ function Shell({ me }: { me: Me }) {
 
   useRealtime(true);
 
+  // ?m=<id> (toque na notificação de comentário) abre a memória direto
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const m = params.get('m');
+    if (!m) return;
+    setOpenId(m);
+    params.delete('m');
+    const qs = params.toString();
+    navigate({ pathname: location.pathname, search: qs ? `?${qs}` : '' }, { replace: true });
+  }, [location.search, location.pathname, navigate]);
+
+  // app já aberto: o service worker manda a URL em vez de abrir outra janela
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMsg = (e: MessageEvent) => {
+      if (e.data?.type !== 'open-url') return;
+      const u = new URL(e.data.url, window.location.origin);
+      navigate(u.pathname + u.search);
+    };
+    navigator.serviceWorker.addEventListener('message', onMsg);
+    return () => navigator.serviceWorker.removeEventListener('message', onMsg);
+  }, [navigate]);
+
+  // aparelho já inscrito: garante que a API conhece a inscrição desta conta
+  useEffect(() => {
+    void syncPushSubscription();
+  }, [me.user.id]);
+
   const update = useUpdateMemory();
   const del = useDeleteMemory();
 
@@ -118,6 +147,13 @@ function Shell({ me }: { me: Me }) {
   }, [tab]);
 
   const open = openId ? memories.find(m => m.id === openId) ?? null : null;
+
+  // abriu uma memória nova pra você: tira o selo
+  const markSeen = useMarkSeen(side);
+  const openUnseen = open && isNew(open, side) ? open.id : null;
+  useEffect(() => {
+    if (openUnseen) markSeen.mutate(openUnseen);
+  }, [openUnseen]); // eslint-disable-line react-hooks/exhaustive-deps
   const editing = editingId ? memories.find(m => m.id === editingId) ?? null : null;
 
   // a memória aberta sumiu (a outra pessoa apagou): fecha a sheet

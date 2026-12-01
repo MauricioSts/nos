@@ -154,8 +154,41 @@ export const ratings = pgTable(
   ],
 );
 
+/** Quem já abriu (ou comentou) cada memória — some o selo "novo" pra esse lado. */
+export const memoryViews = pgTable(
+  'memory_views',
+  {
+    memoryId: uuid('memory_id')
+      .notNull()
+      .references(() => memories.id, { onDelete: 'cascade' }),
+    side: char('side', { length: 1, enum: SIDES }).notNull(),
+    seenAt: timestamp('seen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.memoryId, t.side] }),
+    check('memory_views_side_check', sql`"side" in ('a', 'b')`),
+  ],
+);
+
+/** Inscrições de Web Push (uma por aparelho/navegador). */
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull().unique(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('push_subscriptions_user_id_idx').on(t.userId)],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type CoupleRow = typeof couples.$inferSelect;
 export type MemoryRow = typeof memories.$inferSelect;
 export type PhotoRow = typeof photos.$inferSelect;
 export type RatingRow = typeof ratings.$inferSelect;
+export type MemoryViewRow = typeof memoryViews.$inferSelect;

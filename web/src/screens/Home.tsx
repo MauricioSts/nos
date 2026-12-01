@@ -8,11 +8,11 @@ import RotatingText from '../rb/RotatingText';
 import ShinyText from '../rb/ShinyText';
 import Grainient from '../rb/Grainient';
 import { Avatars, GlassIconButton, Skel, type Ctx } from '../ui';
-import { avg, daysBetween, fmtDate, fmtScore, fmtShort, MONTHS, placeLabel } from '../data';
+import { avg, daysBetween, fmtDate, fmtScore, fmtShort, isNew, MONTHS, placeLabel } from '../data';
 
 const WEEK = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
-export default function Home({ memories, loading, couple, glassProps, openMemory, setTab, openSettings, openStory, openAdd }: Ctx) {
+export default function Home({ memories, loading, couple, me, glassProps, openMemory, setTab, openSettings, openStory, openAdd }: Ctx) {
   const featured = useMemo(() => memories.slice(0, 6), [memories]);
   const [top, setTop] = useState(0);
   const now = new Date();
@@ -78,7 +78,7 @@ export default function Home({ memories, loading, couple, glassProps, openMemory
             />
           </div>
           <button className="hero-cap" style={{ display: 'block', width: '100%' }} onClick={() => openMemory(cur.id)}>
-            <h3>{cur.title}</h3>
+            <h3>{isNew(cur, me) && <span className="new-badge inline">Novo</span>}{cur.title}</h3>
             <p>{fmtDate(cur.date)} · {placeLabel(cur.place)} · nota {fmtScore(avg(cur))}</p>
           </button>
           <p className="hint">arraste a foto pro lado · toque no título pra abrir</p>
@@ -139,7 +139,7 @@ export default function Home({ memories, loading, couple, glassProps, openMemory
                     <button key={m.id} className="row" onClick={() => openMemory(m.id)}>
                       <img className="thumb" src={p?.thumbUrl} width={56} height={56} alt="" loading="lazy" />
                       <span>
-                        <div className="t">{m.title}</div>
+                        <div className="t">{isNew(m, me) && <span className="new-badge inline">Novo</span>}{m.title}</div>
                         <div className="s">{fmtShort(m.date)} · {placeLabel(m.place)}</div>
                       </span>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--label3)' }}>

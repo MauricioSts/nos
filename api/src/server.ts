@@ -21,6 +21,10 @@ const app = await buildApp({
   mailer: env.SMTP_HOST
     ? createSmtpMailer({ host: env.SMTP_HOST, port: env.SMTP_PORT, user: env.SMTP_USER, pass: env.SMTP_PASS, from: env.SMTP_FROM })
     : undefined,
+  vapid:
+    env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY
+      ? { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT }
+      : undefined,
   trustProxy: true, // atrás do Caddy (a API só escuta em 127.0.0.1)
   logger: {
     level: env.LOG_LEVEL,

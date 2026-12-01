@@ -7,6 +7,7 @@ import ElasticSlider from '../rb/ElasticSlider';
 import GlassSurface from '../rb/GlassSurface';
 import { Sheet, useCopy, type ThemeMode } from '../ui';
 import { useLogout, useUpdateCouple } from '../api/hooks';
+import { usePush } from '../api/push';
 import type { Photo, User } from '../api/types';
 import { nameOf, type Couple, type Who } from '../data';
 import { toast } from '../toast';
@@ -22,6 +23,18 @@ export default function SettingsSheet(p: {
   const updateCouple = useUpdateCouple();
   const logout = useLogout();
   const [confirmOut, setConfirmOut] = useState(false);
+  const push = usePush();
+  const other = nameOf(couple, p.me === 'a' ? 'b' : 'a');
+  const togglePush = (on: boolean) =>
+    (on ? push.enable() : push.disable()).catch(e => toast(e instanceof Error ? e.message : 'Não deu pra ativar as notificações'));
+  const pushHint: Record<typeof push.state, string> = {
+    on: `Você recebe um aviso quando ${other} comentar numa memória sua.`,
+    off: `Receba um aviso quando ${other} comentar numa memória sua.`,
+    loading: '…',
+    denied: 'As notificações estão bloqueadas pra este site. Libere nos ajustes do navegador.',
+    'needs-install': 'No iPhone, adicione o Memories à Tela de Início (Compartilhar → Adicionar à Tela de Início) e abra por lá pra ativar.',
+    unsupported: 'Este navegador não recebe notificações.'
+  };
 
   // nomes e "juntos desde": edição local, PATCH /couple com debounce de 600 ms
   const [form, setForm] = useState({ nameA: couple.nameA, nameB: couple.nameB, since: couple.since });
@@ -77,6 +90,21 @@ export default function SettingsSheet(p: {
           </div>
         )}
       </div>
+
+      <p className="f-label">Notificações</p>
+      <div className="card" style={{ borderRadius: 14 }}>
+        <div className="set-row">
+          <span>Avisar quando comentarem</span>
+          <SquishSwitch
+            {...sw}
+            checked={push.state === 'on'}
+            disabled={push.state !== 'on' && push.state !== 'off'}
+            onChange={togglePush}
+            ariaLabel="Avisar quando comentarem nas minhas memórias"
+          />
+        </div>
+      </div>
+      <p className="hint" style={{ textAlign: 'left', margin: '8px 16px 0' }}>{pushHint[push.state]}</p>
 
       <p className="f-label">Aparência</p>
       <div className="card" style={{ borderRadius: 14 }}>

@@ -251,13 +251,27 @@ export function useRate(side: Side | null) {
           if (v.note) notes[side] = v.note;
           else delete notes[side];
         }
-        upsertMemory(qc, { ...cur, ratings, notes });
+        const seenBy = cur.seenBy.includes(side) ? cur.seenBy : ([...cur.seenBy, side].sort() as Side[]);
+        upsertMemory(qc, { ...cur, ratings, notes, seenBy });
       }
       return { undo };
     },
     onError: (e, _v, ctx) => {
       ctx?.undo();
       fail(e);
+    },
+    onSuccess: m => upsertMemory(qc, m)
+  });
+}
+
+/** Abriu a memória: tira o selo "novo" pra quem está logado (otimista; falha é silenciosa). */
+export function useMarkSeen(side: Side) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<Memory>(`/memories/${id}/seen`, { method: 'POST' }),
+    onMutate: id => {
+      const cur = findMemory(qc, id);
+      if (cur && !cur.seenBy.includes(side)) upsertMemory(qc, { ...cur, seenBy: [...cur.seenBy, side].sort() as Side[] });
     },
     onSuccess: m => upsertMemory(qc, m)
   });

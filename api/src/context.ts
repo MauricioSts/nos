@@ -1,6 +1,7 @@
 import type { CookieConfig } from './auth/session.js';
 import type { Db } from './db/index.js';
 import type { Mailer } from './mail.js';
+import type { PushService } from './push/service.js';
 import type { EventBus } from './realtime/bus.js';
 
 export interface RateLimits {
@@ -21,6 +22,7 @@ export interface AppContext {
   bus: EventBus;
   limits: RateLimits;
   mailer: Mailer;
+  push: PushService;
 }
 
 export const MAX_UPLOAD_REQUEST_BYTES = 160 * 1024 * 1024;

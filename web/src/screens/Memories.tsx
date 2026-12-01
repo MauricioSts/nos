@@ -3,11 +3,11 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { Search01Icon } from '@hugeicons/core-free-icons';
 import PulseHeart from '../rb/PulseHeart';
 import { Skel, type Ctx } from '../ui';
-import { avg, CATEGORIES, fmtDate, fmtScore, initial, MONTHS, parseDate, placeLabel, type CategoryId, type Memory } from '../data';
+import { avg, CATEGORIES, fmtDate, fmtScore, initial, isNew, MONTHS, parseDate, placeLabel, type CategoryId, type Memory } from '../data';
 
 type Sort = 'recentes' | 'notas' | 'favoritas';
 
-export default function Memories({ memories, loading, couple, openMemory, toggleFavorite }: Ctx) {
+export default function Memories({ memories, loading, couple, me, openMemory, toggleFavorite }: Ctx) {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<CategoryId | 'all'>('all');
   const [sort, setSort] = useState<Sort>('recentes');
@@ -19,6 +19,8 @@ export default function Memories({ memories, loading, couple, openMemory, toggle
     if (sort === 'notas') l = [...l].sort((a, b) => avg(b) - avg(a));
     return l;
   }, [memories, q, cat, sort]);
+
+  const fresh = memories.filter(m => isNew(m, me)).length;
 
   const groups = useMemo(() => {
     if (sort !== 'recentes') return [{ key: 'all', label: '', items: list }];
@@ -35,7 +37,7 @@ export default function Memories({ memories, loading, couple, openMemory, toggle
 
   return (
     <>
-      <div className="topbar"><span className="eyebrow">{loading ? 'Carregando…' : `${memories.length} ${memories.length === 1 ? 'memória guardada' : 'memórias guardadas'}`}</span></div>
+      <div className="topbar"><span className="eyebrow">{loading ? 'Carregando…' : `${memories.length} ${memories.length === 1 ? 'memória guardada' : 'memórias guardadas'}${fresh ? ` · ${fresh} ${fresh === 1 ? 'nova' : 'novas'}` : ''}`}</span></div>
       <h1 className="large-title">Memórias</h1>
 
       <label className="search">
@@ -87,10 +89,11 @@ export default function Memories({ memories, loading, couple, openMemory, toggle
                 className="card mcard"
                 onClick={() => openMemory(m.id)}
                 onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && openMemory(m.id)}
-                aria-label={`${m.title}, ${fmtDate(m.date)}`}
+                aria-label={`${isNew(m, me) ? 'Nova: ' : ''}${m.title}, ${fmtDate(m.date)}`}
               >
                 <div className="ph">
                   <img src={m.photos[0]?.url} width={m.photos[0]?.width} height={m.photos[0]?.height} alt="" loading={i > 1 ? 'lazy' : 'eager'} />
+                  {isNew(m, me) && <span className="new-badge">Novo</span>}
                   {m.photos.length > 1 && <span className="count">{m.photos.length} fotos</span>}
                   <div className="over">
                     <h3>{m.title}</h3>

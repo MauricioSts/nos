@@ -4,7 +4,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { requireCouple } from '../auth/session.js';
 import type { AppContext } from '../context.js';
-import { memories, photos, ratings } from '../db/schema.js';
+import { memories, memoryViews, photos, ratings } from '../db/schema.js';
 import { conflict, notFound, validation } from '../errors.js';
 import {
   MAX_PHOTOS_PER_MEMORY,
@@ -21,6 +21,7 @@ import {
   getMemoryOrThrow,
   listMemories,
   lockMemory,
+  markSeen,
   touchMemory,
 } from '../services/memories.js';
 import {
@@ -91,7 +92,7 @@ const orderSchema = z.object({
 const TOO_MANY_PHOTOS = `Cada memória pode ter no máximo ${MAX_PHOTOS_PER_MEMORY} fotos.`;
 
 export const memoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, { ctx }) => {
-  const { db, publicUrl, mediaDir, bus } = ctx;
+  const { db, publicUrl, mediaDir, bus, push } = ctx;
 
   const uploadLimit = {
     max: ctx.limits.upload,
@@ -115,6 +116,20 @@ export const memoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     const auth = requireCouple(request);
     const id = uuidParam(request.params, 'id', MEMORY_NOT_FOUND);
     return getMemoryOrThrow(db, publicUrl, auth.coupleId, id);
+  });
+
+  // ---------- "novo": marca como visto por quem está logado ----------
+
+  app.post('/memories/:id/seen', async (request) => {
+    const auth = requireCouple(request);
+    const id = uuidParam(request.params, 'id', MEMORY_NOT_FOUND);
+    // confere que é do casal antes de gravar
+    await getMemoryOrThrow(db, publicUrl, auth.coupleId, id);
+    const first = await markSeen(db, id, auth.side);
+    const memory = await getMemoryOrThrow(db, publicUrl, auth.coupleId, id);
+    // outros aparelhos da mesma pessoa tiram o selo também
+    if (first) publishUpdated(auth.coupleId, memory);
+    return memory;
   });
 
   // ---------- criação (multipart) ----------
@@ -147,6 +162,7 @@ export const memoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
             category: input.category,
             createdBy: auth.side,
           });
+          await tx.insert(memoryViews).values({ memoryId, side: auth.side });
           await tx.insert(photos).values(
             processed.map((p, i) => ({
               id: p.id,
@@ -221,8 +237,8 @@ export const memoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     const id = uuidParam(request.params, 'id', MEMORY_NOT_FOUND);
     const body = parseOrThrow(ratingSchema, request.body ?? {});
 
-    await db.transaction(async (tx) => {
-      await lockMemory(tx, auth.coupleId, id);
+    const noteChanged = await db.transaction(async (tx) => {
+      const row = await lockMemory(tx, auth.coupleId, id);
       const [current] = await tx
         .select()
         .from(ratings)
@@ -241,8 +257,16 @@ export const memoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
             set: { score, note, updatedAt: new Date() },
           });
       }
+      // comentar também conta como ter visto
+      await tx.insert(memoryViews).values({ memoryId: id, side: auth.side }).onConflictDoNothing();
       await touchMemory(tx, id);
+      const before = (current?.note ?? '').trim();
+      const after = (note ?? '').trim();
+      return row.createdBy !== auth.side && after !== '' && after !== before;
     });
+
+    // comentário (novo ou editado) na memória da outra pessoa: avisa quem criou
+    if (noteChanged) push.scheduleCommentNotice(id, auth.side);
 
     const memory = await getMemoryOrThrow(db, publicUrl, auth.coupleId, id);
     publishUpdated(auth.coupleId, memory);

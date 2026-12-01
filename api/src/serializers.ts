@@ -1,5 +1,5 @@
 // Linhas do banco → tipos do contrato da API.
-import type { CoupleRow, MemoryRow, PhotoRow, RatingRow } from './db/schema.js';
+import type { CoupleRow, MemoryRow, MemoryViewRow, PhotoRow, RatingRow } from './db/schema.js';
 
 export type Side = 'a' | 'b';
 export type Category = 'date' | 'viagem' | 'role' | 'casa' | 'comida' | 'especial';
@@ -45,6 +45,8 @@ export interface MemoryDto {
   ratings: { a?: number; b?: number };
   notes: { a?: string; b?: string };
   createdBy: Side;
+  /** lados que já abriram ou comentaram (quem criou sempre está aqui) */
+  seenBy: Side[];
   createdAt: string;
   updatedAt: string;
 }
@@ -98,6 +100,7 @@ export function serializeMemory(
   photoRows: PhotoRow[],
   ratingRows: RatingRow[],
   publicUrl: string,
+  viewRows: Pick<MemoryViewRow, 'side'>[] = [],
 ): MemoryDto {
   const ratings: { a?: number; b?: number } = {};
   const notes: { a?: string; b?: string } = {};
@@ -116,6 +119,9 @@ export function serializeMemory(
     ratings,
     notes,
     createdBy: m.createdBy,
+    seenBy: (['a', 'b'] as const).filter(
+      (side) => side === m.createdBy || viewRows.some((v) => v.side === side) || side in ratings || side in notes,
+    ),
     createdAt: toIso(m.createdAt),
     updatedAt: toIso(m.updatedAt),
   };
