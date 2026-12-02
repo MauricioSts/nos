@@ -24,7 +24,7 @@ export type Ctx = {
   setTab: (t: Tab) => void;
   openSettings: () => void;
   openStory: () => void;
-  openAdd: () => void;
+  openAdd: (date?: string) => void;
   toggleFavorite: (m: Memory, liked: boolean) => void;
 };
 

@@ -105,7 +105,7 @@ function Shell({ me }: { me: Me }) {
   const yearMemories = ofYear.data?.memories ?? memories.filter(m => m.date.startsWith(String(year)));
 
   const [openId, setOpenId] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<{ date?: string } | null>(null); // date: dia tocado no calendário
   const [editingId, setEditingId] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
 
@@ -186,7 +186,7 @@ function Shell({ me }: { me: Me }) {
     setTab,
     openSettings: () => setSettings(true),
     openStory: () => setStory(true),
-    openAdd: () => setAdding(true),
+    openAdd: date => setAdding({ date }),
     toggleFavorite
   };
 
@@ -243,7 +243,7 @@ function Shell({ me }: { me: Me }) {
           </div>
         </GlassSurface>
         <GlassSurface width={64} height={64} {...glassProps} className="fab">
-          <button className="glass-btn" style={{ width: 64, height: 64 }} aria-label="Nova memória" onClick={() => setAdding(true)}>
+          <button className="glass-btn" style={{ width: 64, height: 64 }} aria-label="Nova memória" onClick={() => setAdding({})}>
             <HugeiconsIcon icon={PlusSignIcon} size={28} strokeWidth={2.2} color="var(--pink)" />
           </button>
         </GlassSurface>
@@ -262,9 +262,14 @@ function Shell({ me }: { me: Me }) {
         )}
         {adding && (
           <AddSheet
-            key="a" couple={couple} me={side}
-            onClose={() => setAdding(false)}
-            onSaved={() => { setAdding(false); toast('Memória guardada'); setTab('memorias'); }}
+            key="a" couple={couple} me={side} initialDate={adding.date}
+            onClose={() => setAdding(null)}
+            onSaved={() => {
+              setAdding(null);
+              toast('Memória guardada');
+              // veio do calendário: fica nele, com o dia já preenchido
+              if (!adding.date) setTab('memorias');
+            }}
           />
         )}
         {editing && (

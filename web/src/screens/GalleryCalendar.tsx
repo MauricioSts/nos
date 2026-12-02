@@ -9,8 +9,8 @@ const WEEK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 /** mês contado em meses desde o ano 0, pra somar e comparar sem Date */
 const monthOf = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
 
-/** Galeria em calendário: cada dia com memória mostra a capa; o mês aberto é listado embaixo. */
-export default function GalleryCalendar({ memories, loading, me, openMemory, seg }: Ctx & { seg: ReactNode }) {
+/** Galeria em calendário: cada dia com memória mostra a capa, dia vazio abre uma memória nova; o mês aberto é listado embaixo. */
+export default function GalleryCalendar({ memories, loading, me, openMemory, openAdd, seg }: Ctx & { seg: ReactNode }) {
   const today = todayIso();
   const thisMonth = monthOf(today);
   const [picked, setPicked] = useState<number | null>(null);
@@ -73,11 +73,19 @@ export default function GalleryCalendar({ memories, loading, me, openMemory, seg
               const items = byDay.get(date);
               const cls = `cal-day${date === today ? ' today' : ''}`;
               const style = i === 0 ? { gridColumnStart: lead + 1 } : undefined;
-              if (!items) return <span key={date} className={cls} style={style}>{d}</span>;
+              if (!items) {
+                // dia que ainda não chegou não tem memória pra guardar
+                if (date > today) return <span key={date} className={cls} style={style}>{d}</span>;
+                return (
+                  <button key={date} className={cls} style={style} aria-label={`${fmtDate(date)}: nova memória`} onClick={() => openAdd(date)}>
+                    {d}
+                  </button>
+                );
+              }
               return (
                 <button
                   key={date}
-                  className={cls}
+                  className={`${cls} has`}
                   style={style}
                   aria-pressed={items.length > 1 ? selected === date : undefined}
                   aria-label={`${fmtDate(date)}: ${items.map(m => m.title).join(', ')}`}

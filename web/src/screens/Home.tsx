@@ -86,7 +86,7 @@ export default function Home({ memories, loading, couple, me, glassProps, openMe
         </section>
       ) : (
         <section className="hero" aria-label="Primeira memória">
-          <button className="pick first" onClick={openAdd}>
+          <button className="pick first" onClick={() => openAdd()}>
             <span style={{ display: 'grid', placeItems: 'center', gap: 10 }}>
               <HugeiconsIcon icon={ImageAdd01Icon} size={34} color="var(--pink)" />
               <span className="h">A primeira memória de vocês</span>

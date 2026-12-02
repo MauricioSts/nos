@@ -100,15 +100,15 @@ function Ring({ p }: { p: number }) {
   );
 }
 
-export default function AddSheet({ couple, me, editing, onClose, onSaved }: {
-  couple: Couple; me: Who; editing?: Memory; onClose: () => void; onSaved: (m: Memory) => void;
+export default function AddSheet({ couple, me, editing, initialDate, onClose, onSaved }: {
+  couple: Couple; me: Who; editing?: Memory; initialDate?: string; onClose: () => void; onSaved: (m: Memory) => void;
 }) {
   const isEdit = !!editing;
   const [items, setItems] = useState<Item[]>(() =>
     editing ? editing.photos.map(p => ({ kind: 'existing' as const, key: p.id, photo: p })) : []
   );
   const [title, setTitle] = useState(editing?.title ?? '');
-  const [date, setDate] = useState(editing?.date ?? todayIso());
+  const [date, setDate] = useState(editing?.date ?? initialDate ?? todayIso());
   const [place, setPlace] = useState(editing?.place ?? '');
   const [cat, setCat] = useState<CategoryId>(editing?.category ?? 'date');
   const [rating, setRating] = useState(editing?.ratings[me] ?? 0);
