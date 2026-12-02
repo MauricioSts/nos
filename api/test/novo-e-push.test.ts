@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { PushSender } from '../src/push/service.js';
-import { createCouple, createMemory, createTestApp, type TestCtx } from './helpers.js';
+import { createCouple, createMemory, createTestApp, jpegFiles, multipart, type TestCtx } from './helpers.js';
 
 const sent: { endpoint: string; payload: { title: string; body: string; url: string } }[] = [];
 const gone = new Set<string>();
@@ -130,5 +130,36 @@ describe('aviso de memória nova', () => {
     expect(sent[0].payload.title).toContain('criou uma memória nova');
     expect(sent[0].payload.body).toContain('Praia');
     expect(sent[0].payload.url).toContain(m.id);
+  });
+});
+
+describe('aviso de fotos novas', () => {
+  it('avisa só a outra pessoa, seja de quem for a memória', async () => {
+    const fresh = await createCouple(t.app);
+    await subscribe(fresh.a, 'https://push.test/fotos-a');
+    await subscribe(fresh.b, 'https://push.test/fotos-b');
+    const m = (await createMemory(t.app, fresh.a, { title: 'Praia' })).json();
+    await new Promise((r) => setTimeout(r, 200)); // deixa sair o aviso de memória nova
+
+    const add = async (token: string, n: number) => {
+      sent.length = 0;
+      const body = multipart({}, await jpegFiles(n));
+      const res = await t.app.inject({ method: 'POST', url: `/memories/${m.id}/photos`, ...auth(token), ...body });
+      expect(res.statusCode).toBe(200);
+      await new Promise((r) => setTimeout(r, 200));
+      expect(sent).toHaveLength(1);
+      return sent[0];
+    };
+
+    // a Bia põe fotos na memória da Ana
+    const toOwner = await add(fresh.b, 2);
+    expect(toOwner.endpoint).toBe('https://push.test/fotos-a');
+    expect(toOwner.payload).toMatchObject({ title: 'Bia adicionou 2 fotos', body: '“Praia” · Pipa' });
+    expect(toOwner.payload.url).toContain(m.id);
+
+    // a Ana põe foto na própria memória
+    const toPartner = await add(fresh.a, 1);
+    expect(toPartner.endpoint).toBe('https://push.test/fotos-b');
+    expect(toPartner.payload.title).toBe('Ana adicionou 1 foto');
   });
 });

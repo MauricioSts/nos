@@ -1,4 +1,4 @@
-// Web Push: guarda as inscrições de cada aparelho e manda a notificação de comentário.
+// Web Push: guarda as inscrições de cada aparelho e manda as notificações (memória nova, fotos novas, comentário).
 import { and, eq } from 'drizzle-orm';
 import webpush from 'web-push';
 import type { Db } from '../db/index.js';
@@ -139,6 +139,35 @@ export class PushService {
       body: memory.place ? `“${memory.title}” · ${memory.place}` : `“${memory.title}”`,
       url: `/memorias?m=${memoryId}`,
       tag: `memory:${memoryId}`,
+    });
+  }
+
+  /** Avisa a outra pessoa do casal que entraram fotos/vídeos numa memória, seja de quem for a memória. */
+  notifyNewMedia(memoryId: string, adderSide: 'a' | 'b', added: { photos: number; videos: number }): void {
+    if (!this.enabled) return;
+    this.sendNewMediaNotice(memoryId, adderSide, added).catch((err) => this.log('falha no aviso de fotos novas', err));
+  }
+
+  private async sendNewMediaNotice(
+    memoryId: string,
+    adderSide: 'a' | 'b',
+    added: { photos: number; videos: number },
+  ): Promise<void> {
+    const [memory] = await this.db.select().from(memories).where(eq(memories.id, memoryId));
+    if (!memory) return;
+    const sides = await this.db.select().from(members).where(eq(members.coupleId, memory.coupleId));
+    const partner = sides.find((m) => m.side !== adderSide);
+    if (!partner) return;
+    const [couple] = await this.db.select().from(couples).where(eq(couples.id, memory.coupleId));
+    const name = couple ? (adderSide === 'a' ? couple.nameA : couple.nameB) : 'Seu amor';
+    const parts: string[] = [];
+    if (added.photos) parts.push(added.photos === 1 ? '1 foto' : `${added.photos} fotos`);
+    if (added.videos) parts.push(added.videos === 1 ? '1 vídeo' : `${added.videos} vídeos`);
+    await this.sendToUser(partner.userId, {
+      title: `${name} adicionou ${parts.join(' e ')}`,
+      body: memory.place ? `“${memory.title}” · ${memory.place}` : `“${memory.title}”`,
+      url: `/memorias?m=${memoryId}`,
+      tag: `media:${memoryId}:${adderSide}`,
     });
   }
 

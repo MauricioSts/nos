@@ -353,6 +353,8 @@ export const memoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
 
       const memory = await getMemoryOrThrow(db, publicUrl, auth.coupleId, id);
       publishUpdated(auth.coupleId, memory);
+      const videoCount = processed.filter((p) => p.kind === 'video').length;
+      push.notifyNewMedia(id, auth.side, { photos: processed.length - videoCount, videos: videoCount });
       enqueueVideos(auth.coupleId, processed);
       return memory;
     },

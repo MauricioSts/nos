@@ -28,8 +28,8 @@ export default function SettingsSheet(p: {
   const togglePush = (on: boolean) =>
     (on ? push.enable() : push.disable()).catch(e => toast(e instanceof Error ? e.message : 'Não deu pra ativar as notificações'));
   const pushHint: Record<typeof push.state, string> = {
-    on: `Você recebe um aviso quando ${other} criar uma memória ou comentar numa memória sua.`,
-    off: `Receba um aviso quando ${other} criar uma memória ou comentar numa memória sua.`,
+    on: `Você recebe um aviso quando ${other} criar uma memória, adicionar fotos ou vídeos, ou comentar numa memória sua.`,
+    off: `Receba um aviso quando ${other} criar uma memória, adicionar fotos ou vídeos, ou comentar numa memória sua.`,
     loading: '…',
     denied: 'As notificações estão bloqueadas pra este site. Libere nos ajustes do navegador.',
     'needs-install': 'No iPhone, adicione o Memories à Tela de Início (Compartilhar → Adicionar à Tela de Início) e abra por lá pra ativar.',
