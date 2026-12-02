@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ArrowLeft01Icon, ArrowRight01Icon } from '@hugeicons/core-free-icons';
+import { ArrowLeft01Icon, ArrowRight01Icon, PlusSignIcon } from '@hugeicons/core-free-icons';
 import { Skel, type Ctx } from '../ui';
 import { avg, fmtDate, fmtScore, fmtShort, isNew, MONTHS, placeLabel, todayIso, type Memory } from '../data';
 
@@ -9,7 +9,7 @@ const WEEK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 /** mês contado em meses desde o ano 0, pra somar e comparar sem Date */
 const monthOf = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
 
-/** Galeria em calendário: cada dia com memória mostra a capa, dia vazio abre uma memória nova; o mês aberto é listado embaixo. */
+/** Galeria em calendário: cada dia com memória mostra a capa e, tocado, lista as memórias dele embaixo (com o botão de criar outra); dia vazio abre uma memória nova. */
 export default function GalleryCalendar({ memories, loading, me, openMemory, openAdd, seg }: Ctx & { seg: ReactNode }) {
   const today = todayIso();
   const thisMonth = monthOf(today);
@@ -87,9 +87,9 @@ export default function GalleryCalendar({ memories, loading, me, openMemory, ope
                   key={date}
                   className={`${cls} has`}
                   style={style}
-                  aria-pressed={items.length > 1 ? selected === date : undefined}
+                  aria-pressed={selected === date}
                   aria-label={`${fmtDate(date)}: ${items.map(m => m.title).join(', ')}`}
-                  onClick={() => (items.length > 1 ? setDay(selected === date ? null : date) : openMemory(items[0].id))}
+                  onClick={() => setDay(selected === date ? null : date)}
                 >
                   <img src={items[0].photos[0]?.thumbUrl} alt="" loading="lazy" />
                   <span className="d">{d}</span>
@@ -107,6 +107,11 @@ export default function GalleryCalendar({ memories, loading, me, openMemory, ope
                 <h2>{fmtDate(selected)}</h2>
                 <button className="link" onClick={() => setDay(null)}>Ver o mês</button>
               </div>
+            )}
+            {selected && selected <= today && (
+              <button className="pill-btn cal-new" onClick={() => openAdd(selected)}>
+                <HugeiconsIcon icon={PlusSignIcon} size={18} color="var(--pink)" /> Nova neste dia
+              </button>
             )}
             {list.length ? (
               <div className="card list">

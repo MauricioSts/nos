@@ -210,6 +210,7 @@ button.cal-day:active { transform: scale(0.94); }
 .cal-day.today:not(.has) { color: var(--pink); font-weight: 700; background: var(--pink-soft); }
 .cal-day.today.has, .cal-day[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--pink); overflow: hidden; }
 .cal-list { margin-top: 22px; }
+.cal-list .cal-new { height: 44px; margin-bottom: 12px; }
 
 /* ---------- tab bar ---------- */
 .tabbar-wrap {
