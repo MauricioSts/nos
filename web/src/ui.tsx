@@ -143,19 +143,25 @@ export function Spark({ children }: { children: ReactNode }) {
   );
 }
 
+/* trava o scroll da página enquanto houver alguma sheet. É contador porque duas se sobrepõem na
+   animação (Editar → Detalhe): guardar/restaurar o overflow anterior deixava 'hidden' preso no body. */
+let locks = 0;
+function lockScroll() {
+  if (++locks === 1) document.body.style.overflow = 'hidden';
+  return () => {
+    if (--locks === 0) document.body.style.overflow = '';
+  };
+}
+
 /* bottom sheet shell shared by detail / add / settings */
 export function Sheet({ title, left, right, onClose, children }: { title?: string; left?: ReactNode; right?: ReactNode; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
-    };
+    return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+  useEffect(lockScroll, []);
   return (
     <>
       <motion.div className="scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />

@@ -8,12 +8,13 @@ import RotatingText from '../rb/RotatingText';
 import ShinyText from '../rb/ShinyText';
 import Grainient from '../rb/Grainient';
 import { Avatars, GlassIconButton, Skel, type Ctx } from '../ui';
-import { avg, daysBetween, fmtDate, fmtScore, fmtShort, isNew, MONTHS, placeLabel } from '../data';
+import { avg, byPosted, daysBetween, fmtDate, fmtScore, fmtShort, isNew, MONTHS, placeLabel } from '../data';
 
 const WEEK = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
 export default function Home({ memories, loading, couple, me, glassProps, openMemory, setTab, openSettings, openStory, openAdd }: Ctx) {
-  const featured = useMemo(() => memories.slice(0, 6), [memories]);
+  const latest = useMemo(() => [...memories].sort(byPosted), [memories]);
+  const featured = useMemo(() => latest.slice(0, 6), [latest]);
   const [top, setTop] = useState(0);
   const now = new Date();
   const wd = WEEK[now.getDay()];
@@ -59,7 +60,7 @@ export default function Home({ memories, loading, couple, me, glassProps, openMe
           </div>
         </section>
       ) : cur ? (
-        <section className="hero" aria-label="Memórias recentes">
+        <section className="hero" aria-label="Últimas postagens">
           <div className="hero-stack">
             <Stack
               key={featured.map(f => f.id).join()}
@@ -121,7 +122,7 @@ export default function Home({ memories, loading, couple, me, glassProps, openMe
       {(loading || memories.length > 0) && (
         <section className="section">
           <div className="section-head">
-            <h2>Últimas</h2>
+            <h2>Últimas postagens</h2>
             <button className="link" onClick={() => setTab('memorias')}>Ver todas</button>
           </div>
           <div className="card list">
@@ -133,7 +134,7 @@ export default function Home({ memories, loading, couple, me, glassProps, openMe
                     <Skel w={40} h={24} r={999} />
                   </div>
                 ))
-              : memories.slice(0, 4).map(m => {
+              : latest.slice(0, 4).map(m => {
                   const p = m.photos[0];
                   return (
                     <button key={m.id} className="row" onClick={() => openMemory(m.id)}>

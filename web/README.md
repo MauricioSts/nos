@@ -39,7 +39,7 @@ src/
   App.tsx          rotas, guarda de sessão/casal, shell com tab bar e sheets
   ui.tsx           Sheet, Avatars, Spark, tema/vidro (localStorage só guarda isso), skeletons, toast
   data.ts          avg, fmtScore, fmtDate, categorias (lógica do protótipo)
-  screens/         Início, Memórias, Galeria, Retrô, Detalhe, Nova/Editar, Ajustes, Stories, Auth
+  screens/         Início, Memórias, Galeria (esfera e calendário), Retrô, Detalhe, Nova/Editar, Ajustes, Stories, Auth
   rb/              componentes React Bits do protótipo (inalterados, exceto
                    CircularGallery: crossOrigin = 'use-credentials' pras fotos autenticadas)
 ```

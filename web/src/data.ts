@@ -45,6 +45,20 @@ export const todayIso = () => {
 /** a outra pessoa criou e você ainda não abriu nem comentou */
 export const isNew = (m: Memory, me: Side) => m.createdBy !== me && !(m.seenBy ?? [me]).includes(me);
 
+/** ordem de postagem: a última guardada primeiro, seja qual for a data da memória */
+export const byPosted = (x: Memory, y: Memory) => y.createdAt.localeCompare(x.createdAt) || y.date.localeCompare(x.date);
+
+/** "Hoje", "Ontem", "Últimos 7 dias" ou "março 2026", pelo dia em que foi postada */
+export const postedLabel = (iso: string, now = new Date()) => {
+  const d = new Date(iso);
+  const day = (x: Date) => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
+  const days = Math.round((day(now) - day(d)) / 86400000);
+  if (days <= 0) return 'Hoje';
+  if (days === 1) return 'Ontem';
+  if (days < 7) return 'Últimos 7 dias';
+  return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+};
+
 /** nome exibido de cada lado */
 export const nameOf = (c: Couple, w: Side) => (w === 'a' ? c.nameA : c.nameB);
 /** "" = sem lugar */
